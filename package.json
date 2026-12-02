@@ -1,0 +1,13 @@
+{
+  "name": "mandarino",
+  "version": "1.0.0",
+  "description": "A floating pomodoro timer. C++ core, Electron shell.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "rebuild": "electron-rebuild -f -w mandarino",
+    "postinstall": "electron-rebuild -f -w mandarino"
+  },
+  "dependencies": { "node-addon-api": "^8.0.0" },
+  "devDependencies": { "electron": "^33.0.0", "@electron/rebuild": "^3.7.0", "node-gyp": "^10.0.0" }
+}
