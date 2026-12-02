@@ -1,13 +1,34 @@
 {
-  "name": "mandarino",
-  "version": "1.0.0",
-  "description": "A floating pomodoro timer. C++ core, Electron shell.",
-  "main": "src/main.js",
+  "name": "mandarinni",
+  "version": "2.0.0",
+  "description": "Mandarinni: a 3D pomodoro timer. Desktop app (Electron + C++ core) and web app (PWA).",
+  "main": "desktop/main.js",
+  "author": "lipezwx",
+  "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "rebuild": "electron-rebuild -f -w mandarino",
-    "postinstall": "electron-rebuild -f -w mandarino"
+    "web": "npx --yes serve -l 5173 .",
+    "rebuild": "electron-rebuild -f -w mandarinni",
+    "postinstall": "electron-rebuild -f -w mandarinni || echo \"Native core not built; Mandarinni will use the JS core.\"",
+    "dist": "electron-builder"
   },
-  "dependencies": { "node-addon-api": "^8.0.0" },
-  "devDependencies": { "electron": "^33.0.0", "@electron/rebuild": "^3.7.0", "node-gyp": "^10.0.0" }
+  "dependencies": {
+    "node-addon-api": "^8.0.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.0",
+    "node-gyp": "^10.0.0"
+  },
+  "build": {
+    "appId": "com.lipezwx.mandarinni",
+    "productName": "Mandarinni",
+    "files": ["desktop/**", "app/**", "assets/**", "build/Release/*.node", "node_modules/three/build/three.module.min.js"],
+    "icon": "assets/icon-512.png",
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity" },
+    "linux": { "target": "AppImage" }
+  }
 }

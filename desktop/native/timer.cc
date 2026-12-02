@@ -1,4 +1,4 @@
-// Mandarino core: a drift-free pomodoro state machine on a monotonic clock.
+// Mandarinni core: a drift-free pomodoro state machine on a monotonic clock.
 #include <napi.h>
 #include <chrono>
 #include <algorithm>
@@ -110,4 +110,4 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
 }
 }  // namespace
 
-NODE_API_MODULE(mandarino, Init)
+NODE_API_MODULE(mandarinni, Init)
