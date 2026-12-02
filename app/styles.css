@@ -85,7 +85,7 @@ body:has(#welcome.hidden) .brand{opacity:1}
 @keyframes dOut{to{transform:translateY(70%);opacity:0;filter:blur(6px)}}
 @keyframes dInUp{from{transform:translateY(70%);opacity:0;filter:blur(6px)}}
 @keyframes dOutUp{to{transform:translateY(-70%);opacity:0;filter:blur(6px)}}
-.colon{width:.24em;text-align:center;transform:translateY(-.06em);opacity:.8;color:var(--accent)}
+.colon{width:.24em;text-align:center;transform:translateY(-.06em);opacity:.75;color:var(--cream);font-weight:300}
 .running .colon{animation:blink 2s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
 .running .time{transform:scale(1.03)}

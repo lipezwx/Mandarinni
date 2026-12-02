@@ -1,6 +1,23 @@
 # Mandarinni
 
+<p align="center"><img src="docs/screenshots/web-welcome.jpg" alt="Mandarinni welcome screen: a 3D mandarin above a giant Mandarinni wordmark" width="100%"></p>
+
 A pomodoro timer built around a 3D mandarin (Three.js), with huge type and see-through layers. It comes in two versions that share one UI (`app/`) but have different features.
+
+**[Open the web app](https://lipezwx.github.io/Mandarinni/)** · or run the desktop app (below)
+
+## Screenshots
+
+<p align="center"><img src="docs/screenshots/web-timer.jpg" alt="Web app timer: huge countdown over the rotating mandarin, progress halo, session intention field" width="100%"></p>
+<p align="center"><sub>Web app: the countdown sits over the fruit while a glowing halo fills, and you write what the session is for.</sub></p>
+
+<table>
+  <tr>
+    <td align="center" width="38%"><img src="docs/screenshots/desktop-timer.jpg" alt="Desktop app timer window" width="100%"><br><sub>Desktop window, always on top</sub></td>
+    <td align="center" width="38%"><img src="docs/screenshots/desktop-settings.jpg" alt="Desktop settings with durations, launch at login and a 7-day chart" width="100%"><br><sub>Settings, launch at login and your week</sub></td>
+    <td align="center" width="24%"><img src="docs/screenshots/desktop-mini.png" alt="Mini orb mode" width="100%"><br><sub>Mini orb</sub></td>
+  </tr>
+</table>
 
 | | Web app (`web/`) | Desktop app (`desktop/`) |
 |---|---|---|
