@@ -1,8 +1,8 @@
 // Offline cache: app shell + Three.js + fonts. Network first for the shell, cache first for the rest.
-const CACHE = 'mandarinni-v4';
+const CACHE = 'mandarinni-v5';
 const SHELL = ['./', './index.html', './main.js', './web.css', './manifest.webmanifest',
   '../app/styles.css', '../app/ui.js', '../app/scene.js', '../app/core.js', '../app/lofi.js', '../assets/icon-192.png', '../assets/icon-512.png',
-  '../assets/fonts/fraunces.woff2', '../assets/fonts/fraunces-italic.woff2', '../assets/fonts/outfit.woff2'];
+  '../assets/fonts/sacramento.woff2', '../assets/fonts/caveat.woff2', '../assets/fonts/outfit.woff2'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

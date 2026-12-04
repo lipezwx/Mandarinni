@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/screenshots/web-welcome.jpg" alt="Mandarinni welcome screen: a 3D mandarin above a giant Mandarinni wordmark" width="100%"></p>
 
-A pomodoro timer built around a 3D mandarin (Three.js), on a calm, nearly monochrome lofi backdrop (rain on the glass, film grain, drifting dust) where orange is kept for what matters: the fruit, the progress halo and the buttons. It comes in two versions that share one UI (`app/`) but have different features.
+A pomodoro timer built around a cel-shaded 3D mandarin wearing headphones (Three.js), on a calm, nearly monochrome lofi backdrop (rain on the glass, film grain, drifting dust) where orange is kept for what matters: the fruit, the progress halo and the buttons. It comes in two versions that share one UI (`app/`) but have different features.
 
 **[Open the web app](https://lipezwx.github.io/Mandarinni/)** · or run the desktop app (below)
 
@@ -35,10 +35,10 @@ A pomodoro timer built around a 3D mandarin (Three.js), on a calm, nearly monoch
 Stations are 24/7 live streams by [Lofi Girl](https://www.youtube.com/@LofiGirl) and [Chillhop Music](https://www.youtube.com/@ChillhopMusic), played through the official YouTube embed. The music belongs to its artists and labels; the scrolling credits show the live title and channel. If a stream is offline, Mandarinni switches to another one. The station list is at the top of `app/lofi.js`.
 
 ## Type and icon
-Fraunces (display) and Outfit (interface and digits), both self-hosted under the SIL Open Font License in `assets/fonts/`. The app icon, a cartoon mandarin wearing headphones under a crescent moon, is drawn in code on an iOS-style squircle.
+The welcome screen writes "hello" by hand, then olá, hola, bonjour, ciao and hallo, in Sacramento. Labels use Caveat, a casual hand, and the digits and buttons stay in Outfit so the timer is easy to read. All three are self-hosted under the SIL Open Font License in `assets/fonts/`. The app icon, a cartoon mandarin wearing headphones under a crescent moon, is drawn in code on an iOS-style squircle.
 
 ## Performance
-The scene uses a standard material with a cheap fresnel rim and sprite glows instead of post-processing bloom, caps the pixel ratio, drops to 30 fps while the timer is paused, and stops rendering when the window is hidden. The drifting background is two gradients moved with `transform` only.
+The fruit uses toon materials with ink outlines (back faces pushed out along their normals), a cheap fresnel rim and sprite glows instead of post-processing bloom, caps the pixel ratio, drops to 30 fps while the timer is paused, and stops rendering when the window is hidden. The drifting background is two gradients moved with `transform` only.
 
 ## Web
 Live at **https://lipezwx.github.io/Mandarinni/** (deployed by `.github/workflows/pages.yml`).

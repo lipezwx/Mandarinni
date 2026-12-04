@@ -1,4 +1,4 @@
-// Three.js mandarin: dimpled lobed rind, stem and leaf, a fresnel rim glow, a soft aura,
+// Three.js lofi mandarin: cel-shaded with ink outlines, a sleepy face and headphones, a soft rim and aura,
 // a gradient progress halo and drifting zest particles.
 // THREE is injected so web (CDN) and desktop (node_modules) can load it from different places.
 //
@@ -25,62 +25,98 @@ export function createScene(THREE, canvas) {
   const accent = new THREE.Color(PHASE[0][0]), accentTarget = accent.clone();
   const hot = new THREE.Color(PHASE[0][1]), hotTarget = hot.clone();
 
-  // --- Rind pores: small procedural bump map
-  const tc = document.createElement('canvas'); tc.width = 512; tc.height = 256;
-  const g = tc.getContext('2d');
-  g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 6000; i++) {
-    const v = Math.random() < 0.6 ? 50 : 190;
-    g.fillStyle = `rgba(${v},${v},${v},${0.2 + Math.random() * 0.35})`;
-    g.beginPath(); g.arc(Math.random() * 512, Math.random() * 256, 0.5 + Math.random() * 1.3, 0, 7); g.fill();
-  }
-  const bump = new THREE.CanvasTexture(tc);
-  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  // --- Lofi toon look: 3-step cel shading, ink outlines (inverted hulls), a sleepy face and headphones.
+  // Toon materials are cheaper than PBR, and each outline is one extra draw of an existing geometry.
+  const steps = new Uint8Array([70, 150, 255]);
+  const ramp = new THREE.DataTexture(steps, 3, 1, THREE.RedFormat);
+  ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+  const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+  // Outline: back faces pushed out along their normals (hugs rings and offset parts, unlike scaling)
+  const inkMats = {};
+  const inkMat = (w) => (inkMats[w] ||= new THREE.ShaderMaterial({
+    side: THREE.BackSide, uniforms: { uW: { value: w } },
+    vertexShader: 'uniform float uW; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * uW, 1.); }',
+    fragmentShader: 'void main(){ gl_FragColor = vec4(.118, .082, .07, 1.); }'
+  }));
+  const outline = (mesh, w = 0.03) => {
+    const o = new THREE.Mesh(mesh.geometry, inkMat(w));
+    o.position.copy(mesh.position); o.rotation.copy(mesh.rotation); o.scale.copy(mesh.scale);
+    mesh.parent.add(o); return o;
+  };
 
-  // --- Body: oblate sphere with segment lobes and dimples at the poles
-  const geo = new THREE.SphereGeometry(1, 96, 72);
+  // Body: oblate sphere with soft segment lobes and a dimple at the stem
+  const geo = new THREE.SphereGeometry(1, 64, 48);
   const pos = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const lat = v.y, phi = Math.atan2(v.z, v.x);
-    v.multiplyScalar(1 + 0.024 * Math.cos(phi * 10) * (1 - lat * lat));
-    v.y *= 0.84;
-    const a = Math.acos(Math.min(1, lat)), b = Math.acos(Math.max(-1, -lat));
-    v.y -= 0.08 * Math.exp(-(a * a) / 0.05);
-    v.y += 0.04 * Math.exp(-(b * b) / 0.03);
+    v.multiplyScalar(1 + 0.018 * Math.cos(phi * 10) * (1 - lat * lat));
+    v.y *= 0.86;
+    const a = Math.acos(Math.min(1, lat));
+    v.y -= 0.07 * Math.exp(-(a * a) / 0.05);
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
-  fruit.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf47a10, roughness: 0.42, bumpMap: bump, bumpScale: 1.2 })));
+  const body = new THREE.Mesh(geo, toon(0xf7842a));
+  fruit.add(body); outline(body, 0.028);
 
-  // Fresnel rim: same shape drawn again additively, brightest where the surface turns away. A lit-from-behind citrus edge
-  // that runs from the glow colour at the top to the hot colour at the bottom.
+  // Fresnel rim kept, but softer: a warm edge on the toon body
   const rimMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, depthFunc: THREE.LessEqualDepth,
-    uniforms: { uA: { value: accent }, uB: { value: hot }, uPow: { value: 0.9 } },
+    uniforms: { uA: { value: accent }, uB: { value: hot }, uPow: { value: 0.5 } },
     vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y;
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 uA, uB; uniform float uPow; varying vec3 vN; varying vec3 vV; varying float vY;
-      void main(){ float f = pow(1. - max(dot(vN, vV), 0.), 2.6);
+      void main(){ float f = smoothstep(.55, .75, 1. - max(dot(vN, vV), 0.));
         gl_FragColor = vec4(mix(uB, uA, smoothstep(-.8, .8, vY)), f * uPow); }`
   });
   fruit.add(new THREE.Mesh(geo, rimMat));
 
-  const green = new THREE.MeshStandardMaterial({ color: 0x3f8a2e, emissive: 0x0c2a08, roughness: 0.38, side: THREE.DoubleSide });
-  const calyx = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.035, 5), green);
-  calyx.position.y = 0.77; fruit.add(calyx);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.2, 6), new THREE.MeshStandardMaterial({ color: 0x4a5a22, roughness: 0.8 }));
-  stem.position.set(0.01, 0.86, 0); stem.rotation.z = -0.18; fruit.add(stem);
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0); shape.quadraticCurveTo(0.3, 0.24, 0.8, 0); shape.quadraticCurveTo(0.3, -0.24, 0, 0);
-  const leafGeo = new THREE.ShapeGeometry(shape, 16);
-  const lp = leafGeo.attributes.position;
-  for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i); lp.setZ(i, -0.28 * x * x + 0.6 * y * y); }
-  leafGeo.computeVertexNormals();
-  const leaf = new THREE.Mesh(leafGeo, green);
-  leaf.position.set(0.03, 0.93, 0); leaf.rotation.set(0.3, 0.7, 0.42); fruit.add(leaf);
-  fruit.rotation.x = 0.22;
+  // Painted highlight and a few pores, like the icon
+  const cream = 0xf2e8da, flat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o });
+  const onSurface = (m, x, y, scale) => {
+    const n = new THREE.Vector3(x, y / 0.86, 0); n.z = Math.sqrt(Math.max(0, 1 - n.x * n.x - n.y * n.y));
+    m.position.set(n.x * 1.002, n.y * 0.86 * 1.002, n.z * 1.002);
+    m.lookAt(m.position.clone().multiplyScalar(2)); m.scale.set(...scale); fruit.add(m); return m;
+  };
+  const disc = new THREE.CircleGeometry(1, 24);
+  onSurface(new THREE.Mesh(disc, flat(0xffd59a)), -0.42, 0.42, [0.16, 0.09, 1]);
+  onSurface(new THREE.Mesh(disc, flat(0xffd59a)), -0.2, 0.52, [0.04, 0.04, 1]);
+  for (const [x, y] of [[0.5, 0.25], [0.35, -0.35], [-0.55, -0.2], [0.62, -0.05], [-0.15, -0.5]]) onSurface(new THREE.Mesh(disc, flat(0xd8631c)), x, y, [0.025, 0.025, 1]);
+
+  // Sleepy face: closed eyes, blush and a small smile
+  const arc = new THREE.TorusGeometry(0.07, 0.014, 6, 20, Math.PI);
+  const face = new THREE.Group(); fruit.add(face);
+  const inkFlat = new THREE.MeshBasicMaterial({ color: 0x1e1512 });
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(arc, inkFlat); eye.position.set(sx * 0.28, -0.02, 0.972); face.add(eye);
+    const blush = onSurface(new THREE.Mesh(disc, flat(0xff8f86, 0.55)), sx * 0.36, -0.15, [0.075, 0.045, 1]);
+    face.add(blush);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 16, Math.PI), inkFlat);
+  smile.rotation.z = Math.PI; smile.position.set(0, -0.1, 0.995); face.add(smile);
+
+  // Stem and a chunky toon leaf
+  const green = toon(0x79c25a);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.2, 8), toon(0x5a4a22));
+  stem.position.set(0.0, 0.84, 0); stem.rotation.z = -0.15; fruit.add(stem); outline(stem, 0.018);
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), green);
+  leaf.scale.set(0.34, 0.05, 0.15); leaf.position.set(0.28, 0.95, 0.02); leaf.rotation.set(0.25, 0.3, 0.42);
+  fruit.add(leaf); outline(leaf, 0.09);
+
+  // Headphones: cream band and ear cups with dark cushions; they bounce gently when the lofi radio plays
+  const phones = new THREE.Group(); fruit.add(phones);
+  const creamT = toon(cream), dark = toon(0x403a36);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.05, 8, 48, Math.PI), creamT);
+  band.position.y = 0.06; band.rotation.y = 0; phones.add(band); outline(band, 0.02);
+  for (const sx of [-1, 1]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 28), creamT);
+    cup.rotation.z = Math.PI / 2; cup.position.set(sx * 1.04, 0.06, 0); phones.add(cup); outline(cup, 0.022);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 24), dark);
+    pad.rotation.z = Math.PI / 2; pad.position.set(sx * 1.14, 0.06, 0); phones.add(pad);
+  }
+  fruit.rotation.x = 0.08;
 
   // --- Aura: two additive sprites behind the fruit (cheap stand-in for bloom)
   const ac = document.createElement('canvas'); ac.width = ac.height = 128;
@@ -96,7 +132,7 @@ export function createScene(THREE, canvas) {
   const aura2 = sprite(hot, 0.08, 6.5, 0.5, -0.6, -2);
 
   // --- Light
-  scene.add(new THREE.HemisphereLight(0xf4ede4, 0x1a1816, 1.2));
+  scene.add(new THREE.HemisphereLight(0xf4ede4, 0x2a2420, 1.4));
   const key = new THREE.DirectionalLight(0xffe2b8, 2.8); key.position.set(-3, 4, 5); scene.add(key);
   const rim = new THREE.DirectionalLight(0xff6a3a, 2.4); rim.position.set(3, 1.5, -4); scene.add(rim);
 
@@ -147,10 +183,10 @@ export function createScene(THREE, canvas) {
   rig.add(new THREE.Points(pg, pMat));
 
   // --- State + animation
-  const LAYOUT = { welcome: [0.38, 0.95, 0], timer: [0, 1, 1], mini: [0, 1.25, 1] };
+  const LAYOUT = { welcome: [0.78, 0.58, 0], timer: [0, 0.86, 1], mini: [0, 1.1, 1] };
   let layout = LAYOUT.welcome, ly = layout[0], ls = 0.2, lr = 0;
-  let progress = 0, shown = 0, run = 0, running = false, burst = 0, spin = 0, px = 0, py = 0, rx = 0, ry = 0;
-  let t = 0, last = performance.now(), acc = 0;
+  let music = false, beat = 0, hop = 0, progress = 0, shown = 0, run = 0, running = false, burst = 0, spin = 0, px = 0, py = 0, rx = 0, ry = 0;
+  let t = 0, last = performance.now(), acc = 0, spinAngle = 0;
   const white = new THREE.Color(0xffffff);
 
   function resize() {
@@ -167,7 +203,7 @@ export function createScene(THREE, canvas) {
   function frame(now) {
     acc += Math.min((now - last) / 1000, 0.1); last = now;
     // Full frame rate while running, bursting or changing layout; 30 fps when idle.
-    const busy = running || burst > 0.02 || Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - layout[0]) > 0.01;
+    const busy = running || music || burst > 0.02 || Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - layout[0]) > 0.01;
     if (!busy && acc < 1 / 30) return;
     const dt = Math.min(acc, 0.05); acc = 0; t += dt;
     const k = 1 - Math.exp(-dt * 4);
@@ -175,13 +211,20 @@ export function createScene(THREE, canvas) {
     ly = lerp(ly, layout[0], k); ls = lerp(ls, layout[1], k * 0.9); lr = lerp(lr, layout[2], k);
     shown = lerp(shown, progress, 1 - Math.exp(-dt * 8));
     burst *= Math.exp(-dt * 2.2); spin *= Math.exp(-dt * 1.6);
+    if (spin < 0.05) spinAngle = lerp(spinAngle, Math.round(spinAngle / (Math.PI * 2)) * Math.PI * 2, k);
     accent.lerp(accentTarget, k * 0.6); hot.lerp(hotTarget, k * 0.6);
     rx = lerp(rx, py * 0.28, k); ry = lerp(ry, px * 0.4, k);
 
     const m = reduce ? 0.25 : 1, breathe = Math.sin(t * (running ? 2.2 : 1.1));
-    fruit.rotation.y += dt * (0.18 + run * 0.45 + spin) * m;
-    fruit.position.y = Math.sin(t * 1.1) * 0.05 * m;
-    fruit.scale.setScalar(1 + breathe * 0.012 * m + burst * 0.08);
+    // Gentle sway keeps the face toward you; a finished session adds one happy spin and a hop.
+    spinAngle += dt * spin * m;
+    fruit.rotation.y = Math.sin(t * (0.5 + run * 0.4)) * 0.38 * m + spinAngle + ry * 0.4;
+    fruit.rotation.z = Math.sin(t * 0.7) * 0.04 * m;
+    beat = music ? Math.abs(Math.sin(t * Math.PI * 1.45)) : beat * 0.9; // ~87 bpm head-nod while lofi plays
+    hop *= Math.exp(-dt * 3);
+    fruit.position.y = Math.sin(t * 1.1) * 0.05 * m + beat * 0.04 * m + Math.sin(Math.min(hop, 1) * Math.PI) * 0.25;
+    phones.scale.setScalar(1 + beat * 0.02);
+    fruit.scale.set(1 + breathe * 0.012 * m + beat * 0.015, 1 + breathe * 0.012 * m - beat * 0.02 + burst * 0.06, 1);
     rig.position.y = ly; rig.scale.setScalar(ls);
     rig.rotation.set(rx, ry, 0);
     rimMat.uniforms.uPow.value = 0.8 + run * 0.5 + burst * 1.2;
@@ -211,6 +254,8 @@ export function createScene(THREE, canvas) {
     setPhase(i) { const c = PHASE[i] || PHASE[0]; accentTarget.set(c[0]); hotTarget.set(c[1]); },
     setLayout(name) { layout = LAYOUT[name] || LAYOUT.timer; },
     pointer(x, y) { px = x; py = y; },
-    burst() { burst = 1; spin = 9; }
+    burst() { burst = 1; spin = 9; hop = 1; },
+    setMusic(on) { music = on; },
+    hop() { hop = 1; }
   };
 }

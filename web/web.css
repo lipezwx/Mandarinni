@@ -3,7 +3,7 @@
 .intent{pointer-events:auto;display:flex;align-items:center;gap:4px;width:min(420px,calc(100vw - 32px));margin:0 auto;border-radius:999px;padding:4px 4px 4px 18px;
   position:fixed;bottom:20px;left:50%;transform:translateX(-50%);opacity:.8;transition:opacity .3s}
 .intent:focus-within{opacity:1}
-.intent input{font:italic 400 18px var(--serif);background:none;border:0;padding:6px 0;border-radius:0}
+.intent input{font:500 23px var(--serif);background:none;border:0;padding:6px 0;border-radius:0}
 .intent input::placeholder{color:var(--dim)}
 .intent input:focus-visible{outline:none}
 .log{pointer-events:auto;list-style:none;position:fixed;right:16px;top:56px;width:min(300px,calc(100vw - 32px));max-height:50vh;overflow:auto;

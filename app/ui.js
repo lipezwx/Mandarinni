@@ -25,8 +25,14 @@ const TEMPLATE = `
 </header>
 
 <main id="welcome" class="view">
-  <h1 id="wordmark" aria-label="Mandarinni"></h1>
-  <p class="tag">One quiet hour at a time.</p>
+  <svg id="hello" viewBox="0 0 1000 330" role="img" aria-label="Hello, welcome to Mandarinni">
+    <defs>
+      <linearGradient id="hello-grad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f6eee2"/><stop offset=".55" stop-color="#ffe0b8"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
+      <mask id="hello-mask" maskUnits="userSpaceOnUse"><rect class="sweep" x="0" y="0" width="1000" height="330" fill="#fff"/></mask>
+    </defs>
+    <g mask="url(#hello-mask)"><text x="500" y="235" text-anchor="middle">hello</text></g>
+  </svg>
+  <p class="tag">Mandarinni · one quiet hour at a time</p>
   <button id="begin" class="cta">Start focusing <kbd>↵</kbd></button>
   <p class="hint-start">Space pauses · S skips · R resets</p>
 </main>
@@ -82,7 +88,18 @@ const TEMPLATE = `
 export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   document.body.classList.add(platform);
   $('#root').innerHTML = TEMPLATE;
-  $('#wordmark').innerHTML = [...'Mandarinni'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('');
+  // Welcome greeting: writes "hello" in a handwritten script, then other languages, until you start.
+  const HELLOS = ['hello', 'olá', 'hola', 'bonjour', 'ciao', 'hallo'];
+  const helloSvg = $('#hello'), helloText = $('#hello text');
+  let hi = 0, started = false;
+  function writeHello() {
+    if (started) return;
+    helloText.textContent = HELLOS[hi++ % HELLOS.length];
+    helloSvg.classList.remove('write', 'out'); void helloSvg.getBoundingClientRect();
+    helloSvg.classList.add('write');
+    setTimeout(() => { if (started) return; helloSvg.classList.add('out'); setTimeout(writeHello, 700); }, 3800);
+  }
+  (document.fonts ? document.fonts.load('250px Sacramento') : Promise.resolve()).finally(writeHello);
 
   let scene = null;
   try { scene = createScene(THREE, $('#gl')); } catch (e) { console.warn('WebGL unavailable', e); document.body.classList.add('no-gl'); }
@@ -90,8 +107,9 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
 
   const listeners = {};
   const emit = (e, d) => (listeners[e] || []).forEach((f) => f(d));
+  listeners.lofi = [(on) => sc('setMusic', on)];
   const timer = $('#timer');
-  let st = null, stamp = 0, lastPhase = -1, lastStr = '', started = false;
+  let st = null, stamp = 0, lastPhase = -1, lastStr = '';
 
   const digits = $$('#time .d');
   function setDigits(str) {
@@ -198,6 +216,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
       placeSlider();
     }
     if (s.changed && st) finished(s, st);
+    if (s.running && !(st && st.running)) sc('hop');
     st = s; stamp = performance.now();
     timer.classList.toggle('running', s.running);
     document.body.classList.toggle('running', s.running);
