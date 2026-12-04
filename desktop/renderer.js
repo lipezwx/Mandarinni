@@ -27,7 +27,7 @@ $('#close').onclick = () => api.cmd('close');
 api.onMode((m) => {
   const on = m === 'mini';
   document.body.classList.toggle('mini', on);
-  if (on) ui.begin();
+  if (on) ui.begin(false);
   ui.setLayout(on ? 'mini' : 'timer');
   setTimeout(ui.placeSlider, 400);
 });

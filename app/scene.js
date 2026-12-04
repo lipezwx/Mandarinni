@@ -1,13 +1,17 @@
-// Three.js mandarin: dimpled lobed rind, stem and leaf, a progress halo and drifting zest particles.
+// Three.js mandarin: dimpled lobed rind, stem and leaf, a fresnel rim glow, a soft aura,
+// a gradient progress halo and drifting zest particles.
 // THREE is injected so web (CDN) and desktop (node_modules) can load it from different places.
+//
+// Performance: standard (not physical) material, fewer segments and particles, pixel ratio capped,
+// antialias only on low-DPI screens, 30 fps while paused, and no rendering while the page is hidden.
 export function createScene(THREE, canvas) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = Math.min(devicePixelRatio || 1, 1.75);
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: dpr < 1.5, powerPreference: 'low-power' });
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.08;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
@@ -16,20 +20,25 @@ export function createScene(THREE, canvas) {
   const fruit = new THREE.Group();
   scene.add(rig); rig.add(fruit);
 
-  // --- Rind pores as a procedural bump map
-  const tc = document.createElement('canvas'); tc.width = 1024; tc.height = 512;
+  // Signature palette per phase: [glow, hot edge]. Focus is tangerine into blood orange.
+  const PHASE = [[0xff9a3c, 0xff4f5e], [0xc6e86a, 0x46d6a0], [0xff9f7a, 0xd8579f]];
+  const accent = new THREE.Color(PHASE[0][0]), accentTarget = accent.clone();
+  const hot = new THREE.Color(PHASE[0][1]), hotTarget = hot.clone();
+
+  // --- Rind pores: small procedural bump map
+  const tc = document.createElement('canvas'); tc.width = 512; tc.height = 256;
   const g = tc.getContext('2d');
-  g.fillStyle = '#808080'; g.fillRect(0, 0, 1024, 512);
-  for (let i = 0; i < 16000; i++) {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 6000; i++) {
     const v = Math.random() < 0.6 ? 50 : 190;
     g.fillStyle = `rgba(${v},${v},${v},${0.2 + Math.random() * 0.35})`;
-    g.beginPath(); g.arc(Math.random() * 1024, Math.random() * 512, 0.6 + Math.random() * 2.2, 0, 7); g.fill();
+    g.beginPath(); g.arc(Math.random() * 512, Math.random() * 256, 0.5 + Math.random() * 1.3, 0, 7); g.fill();
   }
   const bump = new THREE.CanvasTexture(tc);
   bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
 
   // --- Body: oblate sphere with segment lobes and dimples at the poles
-  const geo = new THREE.SphereGeometry(1, 160, 120);
+  const geo = new THREE.SphereGeometry(1, 96, 72);
   const pos = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
@@ -42,21 +51,30 @@ export function createScene(THREE, canvas) {
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
-  const rind = new THREE.MeshPhysicalMaterial({
-    color: 0xf47a10, roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.32,
-    sheen: 0.9, sheenColor: new THREE.Color(0xffb562), sheenRoughness: 0.55, bumpMap: bump, bumpScale: 1.4
-  });
-  fruit.add(new THREE.Mesh(geo, rind));
+  fruit.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf47a10, roughness: 0.42, bumpMap: bump, bumpScale: 1.2 })));
 
-  const green = new THREE.MeshPhysicalMaterial({ color: 0x3d7f2a, roughness: 0.45, clearcoat: 0.6, side: THREE.DoubleSide });
+  // Fresnel rim: same shape drawn again additively, brightest where the surface turns away. A lit-from-behind citrus edge
+  // that runs from the glow colour at the top to the hot colour at the bottom.
+  const rimMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, depthFunc: THREE.LessEqualDepth,
+    uniforms: { uA: { value: accent }, uB: { value: hot }, uPow: { value: 0.9 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y;
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uA, uB; uniform float uPow; varying vec3 vN; varying vec3 vV; varying float vY;
+      void main(){ float f = pow(1. - max(dot(vN, vV), 0.), 2.6);
+        gl_FragColor = vec4(mix(uB, uA, smoothstep(-.8, .8, vY)), f * uPow); }`
+  });
+  fruit.add(new THREE.Mesh(geo, rimMat));
+
+  const green = new THREE.MeshStandardMaterial({ color: 0x3f8a2e, emissive: 0x0c2a08, roughness: 0.38, side: THREE.DoubleSide });
   const calyx = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.035, 5), green);
   calyx.position.y = 0.77; fruit.add(calyx);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.2, 8), new THREE.MeshStandardMaterial({ color: 0x4a5a22, roughness: 0.8 }));
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.2, 6), new THREE.MeshStandardMaterial({ color: 0x4a5a22, roughness: 0.8 }));
   stem.position.set(0.01, 0.86, 0); stem.rotation.z = -0.18; fruit.add(stem);
-
   const shape = new THREE.Shape();
   shape.moveTo(0, 0); shape.quadraticCurveTo(0.3, 0.24, 0.8, 0); shape.quadraticCurveTo(0.3, -0.24, 0, 0);
-  const leafGeo = new THREE.ShapeGeometry(shape, 32);
+  const leafGeo = new THREE.ShapeGeometry(shape, 16);
   const lp = leafGeo.attributes.position;
   for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i); lp.setZ(i, -0.28 * x * x + 0.6 * y * y); }
   leafGeo.computeVertexNormals();
@@ -64,106 +82,132 @@ export function createScene(THREE, canvas) {
   leaf.position.set(0.03, 0.93, 0); leaf.rotation.set(0.3, 0.7, 0.42); fruit.add(leaf);
   fruit.rotation.x = 0.22;
 
+  // --- Aura: two additive sprites behind the fruit (cheap stand-in for bloom)
+  const ac = document.createElement('canvas'); ac.width = ac.height = 128;
+  const ag = ac.getContext('2d'), grd = ag.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.35, 'rgba(255,255,255,.45)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  ag.fillStyle = grd; ag.fillRect(0, 0, 128, 128);
+  const glowTex = new THREE.CanvasTexture(ac);
+  const sprite = (color, opacity, size, x, y, z) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
+    s.scale.setScalar(size); s.position.set(x, y, z); rig.add(s); return s;
+  };
+  const aura = sprite(accent, 0.3, 4.2, 0, 0, -1.2);
+  const aura2 = sprite(hot, 0.18, 6.5, 0.5, -0.6, -2);
+
   // --- Light
-  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x2a1406, 1.1));
+  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x2a1406, 1.2));
   const key = new THREE.DirectionalLight(0xffe2b8, 2.8); key.position.set(-3, 4, 5); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xff8a2a, 4); rim.position.set(3, 1.5, -4); scene.add(rim);
-  const fill = new THREE.PointLight(0xffa64d, 10, 12); fill.position.set(2.5, -2, 3); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xff6a3a, 2.4); rim.position.set(3, 1.5, -4); scene.add(rim);
 
-  // --- Progress halo: one torus, the shader draws track + filled arc + glowing head
-  const accent = new THREE.Color(0xffa53a), accentTarget = accent.clone();
-  const ringMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uP: { value: 0 }, uColor: { value: accent }, uOn: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform float uP, uOn; uniform vec3 uColor; varying vec2 vUv;
-      void main(){ float a = vUv.x; float filled = step(a, uP);
-        float head = exp(-pow((a - uP) * 60., 2.));
-        float alpha = (0.1 + filled * 0.75 * (0.4 + 0.6 * a / max(uP, .001)) + head * 1.4) * uOn;
-        gl_FragColor = vec4(uColor * (1. + head * 1.5), alpha); }`
-  });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.014, 12, 360), ringMat);
-  ring.rotation.z = Math.PI / 2; ring.scale.x = -1; // start at 12 o'clock, run clockwise
-  rig.add(ring);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true }));
-  rig.add(head);
+  // --- Progress halo: a thin core torus (track, gradient arc, hot head) plus a wide, faint torus
+  // around it as its soft bloom.
+  const ringUniforms = { uP: { value: 0 }, uA: { value: accent }, uB: { value: hot }, uOn: { value: 0 } };
+  const ringVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }';
+  const ringFrag = (core) => `uniform float uP, uOn; uniform vec3 uA, uB; varying vec2 vUv;
+    void main(){ float a = vUv.x; float filled = step(a, uP);
+      float head = exp(-pow((a - uP) * ${core ? '55.' : '18.'}, 2.));
+      float edge = ${core ? '1.' : 'pow(1. - abs(vUv.y - .5) * 2., 2.)'};
+      vec3 c = mix(uA, uB, a) * (1. + head * 1.6);
+      gl_FragColor = vec4(c, (${core ? '.08' : '0.'} + filled * ${core ? '.85' : '.22'} + head * ${core ? '1.4' : '.6'}) * edge * uOn); }`;
+  for (const [tube, core] of [[0.013, true], [0.09, false]]) {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1.5, tube, core ? 6 : 10, 240), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: ringUniforms, vertexShader: ringVert, fragmentShader: ringFrag(core)
+    }));
+    m.rotation.z = -Math.PI / 2; m.scale.x = -1; // start at 12 o'clock, run clockwise
+    rig.add(m);
+  }
+  const head = sprite(0xffffff, 1, 0.24, 0, 1.5, 0.01);
 
-  // --- Zest particles
-  const N = reduce ? 120 : 460;
+  // --- Zest particles, two-tone
+  const N = reduce ? 80 : 240;
   const pp = new Float32Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    const r = 1.9 + Math.random() * 2.2, t = Math.random() * Math.PI * 2, y = (Math.random() - 0.5) * 2.4;
-    pp.set([Math.cos(t) * r, y, Math.sin(t) * r], i * 3); seed[i] = Math.random();
+    const r = 1.9 + Math.random() * 2.2, a = Math.random() * Math.PI * 2, y = (Math.random() - 0.5) * 2.4;
+    pp.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3); seed[i] = Math.random();
   }
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
   pg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
   const pMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uBurst: { value: 0 }, uScale: { value: 34 * dpr }, uColor: { value: accent }, uOpacity: { value: 0.8 } },
-    vertexShader: `uniform float uTime, uBurst, uScale; attribute float aSeed; varying float vA;
+    uniforms: { uTime: { value: 0 }, uBurst: { value: 0 }, uScale: { value: 30 * dpr }, uA: { value: accent }, uB: { value: hot }, uOpacity: { value: 0.7 } },
+    vertexShader: `uniform float uTime, uBurst, uScale; attribute float aSeed; varying float vA; varying float vS;
       void main(){ vec3 p = position; float an = uTime * (.04 + aSeed * .1);
         p.xz = mat2(cos(an), -sin(an), sin(an), cos(an)) * p.xz;
         p.y += sin(uTime * .5 + aSeed * 20.) * .12;
         p *= 1. + uBurst * (.5 + aSeed);
         vec4 mv = modelViewMatrix * vec4(p, 1.);
-        gl_PointSize = (1.5 + aSeed * 4.5) * uScale / -mv.z;
-        gl_Position = projectionMatrix * mv; vA = .3 + .7 * fract(aSeed * 7.31); }`,
-    fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying float vA;
-      void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(uColor, smoothstep(.5, 0., d) * vA * uOpacity); }`
+        gl_PointSize = (1.5 + aSeed * 4.) * uScale / -mv.z;
+        gl_Position = projectionMatrix * mv; vA = .3 + .7 * fract(aSeed * 7.31); vS = aSeed; }`,
+    fragmentShader: `uniform vec3 uA, uB; uniform float uOpacity; varying float vA; varying float vS;
+      void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(uA, uB, vS), smoothstep(.5, 0., d) * vA * uOpacity); }`
   });
   rig.add(new THREE.Points(pg, pMat));
 
   // --- State + animation
-  const PHASE = [0xffa53a, 0xc8e86e, 0xff8f7a];
   const LAYOUT = { welcome: [0.38, 0.95, 0], timer: [0, 1, 1], mini: [0, 1.25, 1] };
   let layout = LAYOUT.welcome, ly = layout[0], ls = 0.2, lr = 0;
   let progress = 0, shown = 0, run = 0, running = false, burst = 0, spin = 0, px = 0, py = 0, rx = 0, ry = 0;
-  const clock = new THREE.Clock();
+  let t = 0, last = performance.now(), acc = 0;
+  const white = new THREE.Color(0xffffff);
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // keep the fruit inside narrow (portrait) windows
     camera.position.z = w / h < 0.75 ? 7 * (0.75 / (w / h)) ** 0.9 : 7;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas); resize();
 
   const lerp = (a, b, k) => a + (b - a) * k;
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, k = 1 - Math.exp(-dt * 4);
+  function frame(now) {
+    acc += Math.min((now - last) / 1000, 0.1); last = now;
+    // Full frame rate while running, bursting or changing layout; 30 fps when idle.
+    const busy = running || burst > 0.02 || Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - layout[0]) > 0.01;
+    if (!busy && acc < 1 / 30) return;
+    const dt = Math.min(acc, 0.05); acc = 0; t += dt;
+    const k = 1 - Math.exp(-dt * 4);
     run = lerp(run, running ? 1 : 0, k);
     ly = lerp(ly, layout[0], k); ls = lerp(ls, layout[1], k * 0.9); lr = lerp(lr, layout[2], k);
     shown = lerp(shown, progress, 1 - Math.exp(-dt * 8));
     burst *= Math.exp(-dt * 2.2); spin *= Math.exp(-dt * 1.6);
-    accent.lerp(accentTarget, k * 0.6);
+    accent.lerp(accentTarget, k * 0.6); hot.lerp(hotTarget, k * 0.6);
     rx = lerp(rx, py * 0.28, k); ry = lerp(ry, px * 0.4, k);
 
-    const m = reduce ? 0.25 : 1;
+    const m = reduce ? 0.25 : 1, breathe = Math.sin(t * (running ? 2.2 : 1.1));
     fruit.rotation.y += dt * (0.18 + run * 0.45 + spin) * m;
     fruit.position.y = Math.sin(t * 1.1) * 0.05 * m;
-    fruit.scale.setScalar(1 + Math.sin(t * (running ? 2.4 : 1.2)) * 0.012 * m + burst * 0.08);
+    fruit.scale.setScalar(1 + breathe * 0.012 * m + burst * 0.08);
     rig.position.y = ly; rig.scale.setScalar(ls);
     rig.rotation.set(rx, ry, 0);
-    ringMat.uniforms.uP.value = shown; ringMat.uniforms.uOn.value = lr;
+    rimMat.uniforms.uPow.value = 0.8 + run * 0.5 + burst * 1.2;
+    aura.material.opacity = 0.26 + run * 0.14 + breathe * 0.04 * m + burst * 0.5;
+    aura.scale.setScalar(4.2 + run * 0.4 + burst * 2);
+    aura2.material.opacity = 0.14 + run * 0.1;
+    ringUniforms.uP.value = shown; ringUniforms.uOn.value = lr;
     const ang = Math.PI / 2 - shown * Math.PI * 2;
-    head.position.set(Math.cos(ang) * 1.5, Math.sin(ang) * 1.5, 0);
-    head.material.opacity = lr * (0.6 + 0.4 * Math.sin(t * 4));
-    head.material.color.copy(accent).lerp(new THREE.Color(0xffffff), 0.5);
+    head.position.set(Math.cos(ang) * 1.5, Math.sin(ang) * 1.5, 0.01);
+    head.material.opacity = lr * (0.75 + 0.25 * Math.sin(t * 4));
+    head.material.color.copy(hot).lerp(white, 0.55);
     pMat.uniforms.uTime.value = t * (1 + run * 1.2) * m;
     pMat.uniforms.uBurst.value = burst;
-    pMat.uniforms.uOpacity.value = 0.45 + run * 0.4;
-    rim.color.copy(accent);
+    pMat.uniforms.uOpacity.value = 0.4 + run * 0.35;
+    rim.color.copy(accent).lerp(hot, 0.5);
     renderer.render(scene, camera);
+  }
+  renderer.setAnimationLoop(frame);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) renderer.setAnimationLoop(null);
+    else { last = performance.now(); acc = 0; renderer.setAnimationLoop(frame); }
   });
 
   return {
     setProgress(p) { progress = Math.min(1, Math.max(0, p)); },
     setRunning(r) { running = r; },
-    setPhase(i) { accentTarget.set(PHASE[i] ?? PHASE[0]); },
+    setPhase(i) { const c = PHASE[i] || PHASE[0]; accentTarget.set(c[0]); hotTarget.set(c[1]); },
     setLayout(name) { layout = LAYOUT[name] || LAYOUT.timer; },
     pointer(x, y) { px = x; py = y; },
     burst() { burst = 1; spin = 9; }

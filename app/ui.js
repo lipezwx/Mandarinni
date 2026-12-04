@@ -4,12 +4,13 @@ import { createScene } from './scene.js';
 
 const NAMES = ['Focus', 'Short break', 'Long break'];
 const LABELS = ['Deep work', 'Step away for a moment', 'You earned a long one'];
-const ACCENT = ['#ffa53a', '#c8e86e', '#ff8f7a'];
+const ACCENT = [['#ff9a3c', '#ff4f5e'], ['#c6e86a', '#46d6a0'], ['#ff9f7a', '#d8579f']];
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const TEMPLATE = `
 <div class="glass"></div>
+<div class="aurora" aria-hidden="true"><i></i><i></i></div>
 <div class="giant" aria-hidden="true"><span>Mandarinni&nbsp;Mandarinni&nbsp;</span><span>Mandarinni&nbsp;Mandarinni&nbsp;</span></div>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div class="grain" aria-hidden="true"></div>
@@ -25,6 +26,7 @@ const TEMPLATE = `
   <h1 id="wordmark" aria-label="Mandarinni"></h1>
   <p class="tag">One quiet hour at a time.</p>
   <button id="begin" class="cta">Start focusing <kbd>↵</kbd></button>
+  <p class="hint-start">Space pauses · S skips · R resets</p>
 </main>
 
 <main id="timer" class="view hidden">
@@ -90,15 +92,17 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   }
   setDigits('2500');
 
-  function begin() {
+  // begin(true) from the welcome button also starts the first session: one click to focus.
+  function begin(start = true) {
     if (started) return; started = true;
+    if (start) core.cmd('start');
     $('#welcome').classList.add('hidden'); timer.classList.remove('hidden');
     sc('setLayout', document.body.classList.contains('mini') ? 'mini' : 'timer');
     requestAnimationFrame(placeSlider);
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     emit('begin');
   }
-  $('#begin').onclick = begin;
+  $('#begin').onclick = () => begin();
   $('#toggle').onclick = toggle;
   $('#reset').onclick = () => core.cmd('reset');
   $('#skip').onclick = () => core.cmd('skip');
@@ -115,6 +119,8 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     else if (e.code === 'Escape') closeSettings();
     emit('key', e);
   });
+  // Name every icon button for screen readers (platforms add theirs right after mount).
+  setTimeout(() => $$('button[title]').forEach((b) => b.setAttribute('aria-label', b.title)));
   addEventListener('pointermove', (e) => sc('pointer', (e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
   addEventListener('resize', placeSlider);
 
@@ -148,7 +154,8 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     if (s.phase !== lastPhase) {
       lastPhase = s.phase;
       $$('.phases button').forEach((b, i) => b.classList.toggle('active', i === s.phase));
-      document.documentElement.style.setProperty('--accent', ACCENT[s.phase]);
+      document.documentElement.style.setProperty('--accent', ACCENT[s.phase][0]);
+      document.documentElement.style.setProperty('--hot', ACCENT[s.phase][1]);
       sc('setPhase', s.phase);
       placeSlider();
     }

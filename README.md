@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/screenshots/web-welcome.jpg" alt="Mandarinni welcome screen: a 3D mandarin above a giant Mandarinni wordmark" width="100%"></p>
 
-A pomodoro timer built around a 3D mandarin (Three.js), with huge type and see-through layers. It comes in two versions that share one UI (`app/`) but have different features.
+A pomodoro timer built around a 3D mandarin (Three.js), with huge type, see-through layers and a tangerine-to-blood-orange glow that shifts colour with each phase. It comes in two versions that share one UI (`app/`) but have different features.
 
 **[Open the web app](https://lipezwx.github.io/Mandarinni/)** · or run the desktop app (below)
 
@@ -24,6 +24,9 @@ A pomodoro timer built around a 3D mandarin (Three.js), with huge type and see-t
 | Timer core | JavaScript (`app/core.js`) | C++ N-API addon on a monotonic clock (`desktop/native/timer.cc`), JS fallback |
 | Install | Open the page, or install it as a PWA (works offline) | Electron app for Windows, macOS and Linux |
 | Only here | Ambient sound (rain, brown noise, warm hum, generated live), a written intention per session with a log and day streak, fullscreen focus, links that carry your durations (`?f=50&s=10&l=20`), completion chime | Tray icon with a live countdown and menu, mini orb mode, always on top, global shortcuts from any app, launch at login, settings and a 7-day chart saved to disk |
+
+## Performance
+The scene uses a standard material with a cheap fresnel rim and sprite glows instead of post-processing bloom, caps the pixel ratio, drops to 30 fps while the timer is paused, and stops rendering when the window is hidden. The drifting background is two gradients moved with `transform` only.
 
 ## Web
 Live at **https://lipezwx.github.io/Mandarinni/** (deployed by `.github/workflows/pages.yml`).
