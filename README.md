@@ -1,5 +1,7 @@
 # Mandarinni
 
+<p align="center"><img src="assets/icon-512.png" width="112" alt="Mandarinni app icon"></p>
+
 <p align="center"><img src="docs/screenshots/web-welcome.jpg" alt="Mandarinni welcome screen: a 3D mandarin above a giant Mandarinni wordmark" width="100%"></p>
 
 A pomodoro timer built around a 3D mandarin (Three.js), with huge type, see-through layers and a tangerine-to-blood-orange glow that shifts colour with each phase. It comes in two versions that share one UI (`app/`) but have different features.
@@ -9,7 +11,10 @@ A pomodoro timer built around a 3D mandarin (Three.js), with huge type, see-thro
 ## Screenshots
 
 <p align="center"><img src="docs/screenshots/web-timer.jpg" alt="Web app timer: huge countdown over the rotating mandarin, progress halo, session intention field" width="100%"></p>
-<p align="center"><sub>Web app: the countdown sits over the fruit while a glowing halo fills, and you write what the session is for.</sub></p>
+<p align="center"><sub>Web app with the lofi radio on: a random 24/7 YouTube live station plays in the corner while its credits scroll along the bottom.</sub></p>
+
+<p align="center"><img src="docs/screenshots/web-settings.jpg" alt="Your rhythm panel: presets, steppers for each phase and a bar previewing one full cycle" width="100%"></p>
+<p align="center"><sub>Your rhythm: pick a preset or step each phase, and see one full cycle laid out before you save.</sub></p>
 
 <table>
   <tr>
@@ -23,7 +28,14 @@ A pomodoro timer built around a 3D mandarin (Three.js), with huge type, see-thro
 |---|---|---|
 | Timer core | JavaScript (`app/core.js`) | C++ N-API addon on a monotonic clock (`desktop/native/timer.cc`), JS fallback |
 | Install | Open the page, or install it as a PWA (works offline) | Electron app for Windows, macOS and Linux |
+| Both | Lofi radio (`L`): a random 24/7 lofi live stream from YouTube with scrolling credits, Shuffle and Stop | Same, plus a tray menu item and `Ctrl/Cmd+Alt+L` from any app |
 | Only here | Ambient sound (rain, brown noise, warm hum, generated live), a written intention per session with a log and day streak, fullscreen focus, links that carry your durations (`?f=50&s=10&l=20`), completion chime | Tray icon with a live countdown and menu, mini orb mode, always on top, global shortcuts from any app, launch at login, settings and a 7-day chart saved to disk |
+
+## Lofi radio
+Stations are 24/7 live streams by [Lofi Girl](https://www.youtube.com/@LofiGirl) and [Chillhop Music](https://www.youtube.com/@ChillhopMusic), played through the official YouTube embed. The music belongs to its artists and labels; the scrolling credits show the live title and channel. If a stream is offline, Mandarinni switches to another one. The station list is at the top of `app/lofi.js`.
+
+## Type and icon
+Fraunces (display) and Outfit (interface and digits), both self-hosted under the SIL Open Font License in `assets/fonts/`. The app icon is drawn in code by shading a sphere on an iOS-style squircle.
 
 ## Performance
 The scene uses a standard material with a cheap fresnel rim and sprite glows instead of post-processing bloom, caps the pixel ratio, drops to 30 fps while the timer is paused, and stops rendering when the window is hidden. The drifting background is two gradients moved with `transform` only.
@@ -32,7 +44,7 @@ The scene uses a standard material with a cheap fresnel rim and sprite glows ins
 Live at **https://lipezwx.github.io/Mandarinni/** (deployed by `.github/workflows/pages.yml`).
 Locally: `npm run web` and open http://localhost:5173/web/
 
-Keys: `Space` start/pause · `R` reset · `S` skip · `1 2 3` phase · `A` sound · `F` fullscreen
+Keys: `Space` start/pause · `R` reset · `S` skip · `1 2 3` phase · `L` lofi radio · `A` ambient sound · `F` fullscreen
 
 ## Desktop
 ```
@@ -42,7 +54,7 @@ npm run dist    # installer for your OS in dist/
 ```
 The C++ build needs a C++17 toolchain (Visual Studio Build Tools / Xcode CLT / build-essential) and Python for node-gyp.
 
-Global shortcuts: `Ctrl/Cmd+Alt+Space` start/pause · `Ctrl/Cmd+Alt+M` mini orb · `Ctrl/Cmd+Alt+K` skip. Double-click the orb to expand it.
+Global shortcuts: `Ctrl/Cmd+Alt+Space` start/pause · `Ctrl/Cmd+Alt+M` mini orb · `Ctrl/Cmd+Alt+K` skip · `Ctrl/Cmd+Alt+L` lofi radio. Double-click the orb to expand it.
 
 ## Layout
 ```

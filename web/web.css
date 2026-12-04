@@ -19,3 +19,5 @@
 .toast.gone{opacity:0}
 body.web #timer{padding-bottom:84px}
 @media (min-width:900px){ body.web .dock{flex-direction:row;gap:36px} }
+body.lofi .intent{bottom:42px}
+body.web.lofi #timer{padding-bottom:104px}

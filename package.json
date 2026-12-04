@@ -1,6 +1,6 @@
 {
   "name": "mandarinni",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Mandarinni: a 3D pomodoro timer. Desktop app (Electron + C++ core) and web app (PWA).",
   "main": "desktop/main.js",
   "author": "lipezwx",
@@ -26,7 +26,7 @@
     "appId": "com.lipezwx.mandarinni",
     "productName": "Mandarinni",
     "files": ["desktop/**", "app/**", "assets/**", "build/Release/*.node", "node_modules/three/build/three.module.min.js"],
-    "icon": "assets/icon-512.png",
+    "icon": "assets/icon-1024.png",
     "win": { "target": "nsis" },
     "mac": { "target": "dmg", "category": "public.app-category.productivity" },
     "linux": { "target": "AppImage" }

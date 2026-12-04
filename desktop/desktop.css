@@ -18,3 +18,4 @@ body.mini #root{border-radius:50%;-webkit-app-region:drag}
 .week span{font-size:10px;color:var(--dim)}
 @keyframes grow{from{height:3px}}
 .hint{margin-top:12px;font-size:11px;color:var(--dim)}
+body.mini .lofi-card,body.mini .credits{opacity:0!important;pointer-events:none!important}

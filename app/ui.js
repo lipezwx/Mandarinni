@@ -52,15 +52,29 @@ const TEMPLATE = `
   <section id="extras"></section>
 </main>
 
-<aside id="settings" class="sheet glassy" aria-hidden="true">
-  <h2>Durations</h2>
-  <div class="fields">
-    <label><input id="d0" type="number" min="1" max="180"><span>Focus</span></label>
-    <label><input id="d1" type="number" min="1" max="180"><span>Short</span></label>
-    <label><input id="d2" type="number" min="1" max="180"><span>Long</span></label>
+<div id="scrim" class="scrim"></div>
+<aside id="settings" class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-title" aria-hidden="true">
+  <div class="grab" aria-hidden="true"></div>
+  <header class="sheet-head">
+    <div><h2 id="set-title">Your <em>rhythm</em></h2><p id="cycle-sum" class="sum"></p></div>
+    <button id="cancel-settings" class="icon close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <div class="presets" role="group" aria-label="Presets">
+    <button class="preset" data-p="25,5,15"><b>Classic</b><span>25 · 5 · 15</span></button>
+    <button class="preset" data-p="50,10,20"><b>Deep work</b><span>50 · 10 · 20</span></button>
+    <button class="preset" data-p="15,3,10"><b>Sprint</b><span>15 · 3 · 10</span></button>
   </div>
+  <div class="durs">
+    <div class="dur" data-i="0" style="--c1:#ff9a3c;--c2:#ff4f5e"><i class="sw"></i><div class="nm"><b>Focus</b><small>Heads-down time</small></div>
+      <div class="step"><button data-d="-5" aria-label="Five minutes less">−</button><output id="v0">25</output><button data-d="5" aria-label="Five minutes more">+</button></div></div>
+    <div class="dur" data-i="1" style="--c1:#c6e86a;--c2:#46d6a0"><i class="sw"></i><div class="nm"><b>Short break</b><small>Stretch, sip, breathe</small></div>
+      <div class="step"><button data-d="-1" aria-label="One minute less">−</button><output id="v1">5</output><button data-d="1" aria-label="One minute more">+</button></div></div>
+    <div class="dur" data-i="2" style="--c1:#ff9f7a;--c2:#d8579f"><i class="sw"></i><div class="nm"><b>Long break</b><small>After every 4 focus sessions</small></div>
+      <div class="step"><button data-d="-5" aria-label="Five minutes less">−</button><output id="v2">15</output><button data-d="5" aria-label="Five minutes more">+</button></div></div>
+  </div>
+  <div class="cycle-bar" id="cycle-bar" aria-hidden="true"></div>
   <div id="settings-extra"></div>
-  <div class="row"><button id="cancel-settings" class="ghost">Cancel</button><button id="save-settings" class="cta small">Save</button></div>
+  <button id="save-settings" class="cta small wide">Save rhythm</button>
 </aside>`;
 
 export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
@@ -112,6 +126,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   addEventListener('keydown', (e) => {
     if (e.target.closest('input, textarea')) return;
     if (!started) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); begin(); } return; }
+    if (document.body.classList.contains('sheet-open')) { if (e.code === 'Escape') closeSettings(); return; }
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     else if (e.code === 'KeyR') core.cmd('reset');
     else if (e.code === 'KeyS') core.cmd('skip');
@@ -131,20 +146,41 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     s.style.transform = `translateX(${b.offsetLeft - 4}px)`;
   }
 
-  // Settings sheet
+  // Settings sheet: presets, steppers and a live preview of one full cycle
   const sheet = $('#settings');
+  let vals = [25, 5, 15];
+  const fmtH = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}` : `${m}m`);
+  function renderDur() {
+    vals.forEach((m, i) => ($('#v' + i).textContent = m));
+    const total = vals[0] * 4 + vals[1] * 3 + vals[2];
+    $('#cycle-sum').textContent = `One full cycle takes ${fmtH(total)}, with ${fmtH(vals[0] * 4)} of focus.`;
+    const seq = [0, 1, 0, 1, 0, 1, 0, 2];
+    $('#cycle-bar').innerHTML = seq.map((k) => `<i class="k${k}" style="flex:${vals[k]}"></i>`).join('');
+    $$('.preset').forEach((b) => b.classList.toggle('on', b.dataset.p === vals.join(',')));
+  }
   async function openSettings() {
     const cfg = await getConfig();
-    cfg.durations.forEach((m, i) => ($('#d' + i).value = m));
+    vals = cfg.durations.slice(0, 3).map(Number);
+    renderDur();
     emit('settings-open', cfg);
-    sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
+    sheet.classList.add('open'); document.body.classList.add('sheet-open'); sheet.setAttribute('aria-hidden', 'false');
+    setTimeout(() => $('#save-settings').focus({ preventScroll: true }), 300);
   }
-  function closeSettings() { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); }
+  function closeSettings() { sheet.classList.remove('open'); document.body.classList.remove('sheet-open'); sheet.setAttribute('aria-hidden', 'true'); }
   $('#open-settings').onclick = () => (sheet.classList.contains('open') ? closeSettings() : openSettings());
   $('#cancel-settings').onclick = closeSettings;
+  $('#scrim').onclick = closeSettings;
+  $$('.preset').forEach((b) => (b.onclick = () => { vals = b.dataset.p.split(',').map(Number); renderDur(); }));
+  $$('.step button').forEach((b) => (b.onclick = () => {
+    const i = +b.closest('.dur').dataset.i, d = +b.dataset.d;
+    let v = vals[i] + d;
+    if (Math.abs(d) === 5 && vals[i] % 5) v = d > 0 ? Math.ceil(vals[i] / 5) * 5 : Math.floor(vals[i] / 5) * 5;
+    vals[i] = Math.min(180, Math.max(1, v));
+    const o = $('#v' + i); o.classList.remove('bump'); void o.offsetWidth; o.classList.add('bump');
+    renderDur();
+  }));
   $('#save-settings').onclick = async () => {
-    const durations = [0, 1, 2].map((i) => Math.min(180, Math.max(1, Math.round(+$('#d' + i).value || 1))));
-    const cfg = { durations };
+    const cfg = { durations: vals.slice() };
     emit('settings-save', cfg);
     await saveConfig(cfg);
     closeSettings();
@@ -199,6 +235,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
 
   return {
     on(e, f) { (listeners[e] ||= []).push(f); },
+    emit,
     begin, toggle, placeSlider,
     setLayout: (name) => sc('setLayout', name),
     get state() { return st; },

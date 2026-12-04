@@ -3,6 +3,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { Core } from '../app/core.js';
 import { mountUI } from '../app/ui.js';
+import { mountLofi } from '../app/lofi.js';
 
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('mandarinni:' + k)) ?? d; } catch { return d; } },
@@ -85,7 +86,7 @@ function setSound(m) {
   src.connect(filter).connect(gain); src.start();
   gain.gain.setTargetAtTime(m === 'rain' ? 0.18 : 0.32, actx.currentTime, 0.6);
 }
-$('#sound').onclick = () => { setSound(MODES[(MODES.indexOf(mode) + 1) % MODES.length]); toast(MODE_NAME[mode]); };
+$('#sound').onclick = () => { if (document.body.classList.contains('lofi')) $('#lofi-stop').click(); setSound(MODES[(MODES.indexOf(mode) + 1) % MODES.length]); toast(MODE_NAME[mode]); };
 
 // ---------- Intention for the current focus + today's log
 $('#extras').innerHTML = `
@@ -132,5 +133,9 @@ function toast(msg) {
   const t = document.createElement('div'); t.className = 'toast glassy'; t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.classList.add('gone'), 1800); setTimeout(() => t.remove(), 2400);
 }
+
+// Lofi radio (stops the generated ambient sound so the two never overlap)
+mountLofi(ui, { toast });
+ui.on('lofi', (playing) => { if (playing && mode !== 'off') setSound('off'); });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

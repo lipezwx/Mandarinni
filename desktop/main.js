@@ -1,7 +1,7 @@
 // Mandarinni desktop: Electron shell around the C++ timer core.
 // Desktop-only: tray countdown, mini orb mode, always-on-top, global shortcuts,
 // launch at login, settings and daily stats persisted on disk.
-const { app, BrowserWindow, ipcMain, nativeTheme, Tray, Menu, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, Tray, Menu, nativeImage, globalShortcut, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -11,7 +11,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const FULL = { width: 420, height: 700 }, MINI = { width: 230, height: 230 };
 const isWin = process.platform === 'win32', isMac = process.platform === 'darwin';
-let win, tray, core, poll, mini = false, last = null;
+let win, tray, core, poll, mini = false, last = null, lofiOn = false;
 
 // ---------- Persistence
 const file = () => path.join(app.getPath('userData'), 'mandarinni.json');
@@ -34,7 +34,7 @@ function createWindow() {
   win = new BrowserWindow({
     ...FULL, ...(data.bounds || {}), minWidth: 360, minHeight: 600, resizable: true, maximizable: false, fullscreenable: false,
     frame: false, show: false, hasShadow: true, alwaysOnTop: true, title: 'Mandarinni',
-    icon: path.join(__dirname, '../assets/icon-512.png'),
+    icon: path.join(__dirname, '../assets/icon-1024.png'),
     ...(isWin ? { backgroundMaterial: 'acrylic', backgroundColor: '#00000000' }
       : isMac ? { vibrancy: 'under-window', visualEffectState: 'active', transparent: true }
       : { transparent: true }),
@@ -74,6 +74,7 @@ function buildMenu(running) {
     { label: 'Short break', click: () => core.setPhase(1) },
     { label: 'Long break', click: () => core.setPhase(2) },
     { type: 'separator' },
+    { label: 'Lofi radio', type: 'checkbox', checked: lofiOn, click: () => win.webContents.send('command', 'lofi') },
     { label: 'Mini mode', type: 'checkbox', checked: mini, click: () => setMini(!mini) },
     { label: 'Show Mandarinni', click: show },
     { label: 'Quit', click: () => app.quit() }
@@ -116,6 +117,7 @@ ipcMain.handle('cmd', (_e, name, ...args) => {
     case 'minimize': return win.minimize();
     case 'close': return app.quit();
     case 'mini': return setMini(args[0] ?? !mini);
+    case 'lofiState': lofiOn = !!args[0]; buildMenu(!!(last && last.running)); return null;
     case 'getConfig': return { durations: data.durations, openAtLogin: app.getLoginItemSettings().openAtLogin, history: data.stats };
     case 'saveConfig': {
       const cfg = args[0] || {};
@@ -130,6 +132,10 @@ ipcMain.handle('cmd', (_e, name, ...args) => {
 
 app.whenReady().then(async () => {
   load();
+  // YouTube refuses embeds without a web referrer (file:// has none), so give its requests one.
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['*://*.youtube.com/*', '*://*.youtube-nocookie.com/*', '*://*.googlevideo.com/*', '*://*.ytimg.com/*'] },
+    (d, cb) => { d.requestHeaders.Referer = 'https://lipezwx.github.io/Mandarinni/'; cb({ requestHeaders: d.requestHeaders }); });
   core = await loadCore();
   core.configure(...data.durations);
   createWindow();
@@ -137,6 +143,7 @@ app.whenReady().then(async () => {
   globalShortcut.register('CommandOrControl+Alt+Space', () => (core.getState().running ? core.pause() : core.start()));
   globalShortcut.register('CommandOrControl+Alt+M', () => setMini(!mini));
   globalShortcut.register('CommandOrControl+Alt+K', () => core.skip());
+  globalShortcut.register('CommandOrControl+Alt+L', () => win && win.webContents.send('command', 'lofi'));
 });
 app.on('second-instance', show);
 app.on('will-quit', () => globalShortcut.unregisterAll());

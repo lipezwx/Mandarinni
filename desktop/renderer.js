@@ -1,6 +1,7 @@
 // Desktop renderer: shared UI + window controls, mini orb, login item, weekly stats.
 import * as THREE from '../node_modules/three/build/three.module.min.js';
 import { mountUI } from '../app/ui.js';
+import { mountLofi } from '../app/lofi.js';
 
 const api = window.mandarinni;
 const ui = mountUI({
@@ -34,6 +35,11 @@ api.onMode((m) => {
 addEventListener('dblclick', () => { if (document.body.classList.contains('mini')) api.cmd('mini', false); });
 ui.on('key', (e) => { if (e.code === 'KeyM') api.cmd('mini'); });
 
+// Lofi radio, also reachable from the tray and Ctrl/Cmd+Alt+L
+const lofi = mountLofi(ui, { slot: '#bar-right' });
+api.onCommand?.((c) => { if (c === 'lofi') lofi.toggle(); });
+ui.on('lofi', (on) => api.cmd('lofiState', on));
+
 // Extra settings: launch at login + a 7-day bar chart from the stats file.
 ui.on('settings-open', (cfg) => {
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
@@ -41,6 +47,6 @@ ui.on('settings-open', (cfg) => {
   $('#settings-extra').innerHTML = `
     <label class="switch">Launch at login<input id="login" type="checkbox" ${cfg.openAtLogin ? 'checked' : ''}></label>
     <div class="week">${vals.map((v, i) => `<div><i style="--h:${v / max}"><b>${v || ''}</b></i><span>${'SMTWTFS'[days[i].getDay()]}</span></div>`).join('')}</div>
-    <p class="hint">Ctrl/Cmd+Alt+Space start/pause · +M mini · +K skip, from any app</p>`;
+    <p class="hint">Ctrl/Cmd+Alt+Space start/pause · +M mini · +K skip · +L lofi, from any app</p>`;
 });
 ui.on('settings-save', (cfg) => { cfg.openAtLogin = $('#login')?.checked; });
