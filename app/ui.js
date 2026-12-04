@@ -11,9 +11,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const TEMPLATE = `
 <div class="glass"></div>
 <div class="aurora" aria-hidden="true"><i></i><i></i></div>
-<div class="giant" aria-hidden="true"><span>Mandarinni&nbsp;Mandarinni&nbsp;</span><span>Mandarinni&nbsp;Mandarinni&nbsp;</span></div>
 <canvas id="gl" aria-hidden="true"></canvas>
-<div class="rain" aria-hidden="true"></div>
 <div class="vignette" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 <header class="bar">
@@ -62,27 +60,26 @@ const TEMPLATE = `
 
 <div id="scrim" class="scrim"></div>
 <aside id="settings" class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-title" aria-hidden="true">
-  <div class="grab" aria-hidden="true"></div>
   <header class="sheet-head">
-    <div><h2 id="set-title">Your <em>rhythm</em></h2><p id="cycle-sum" class="sum"></p></div>
+    <h2 id="set-title">Settings</h2>
     <button id="cancel-settings" class="icon close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
   <div class="presets" role="group" aria-label="Presets">
-    <button class="preset" data-p="25,5,15"><b>Classic</b><span>25 · 5 · 15</span></button>
-    <button class="preset" data-p="50,10,20"><b>Deep work</b><span>50 · 10 · 20</span></button>
-    <button class="preset" data-p="15,3,10"><b>Sprint</b><span>15 · 3 · 10</span></button>
+    <button class="preset" data-p="25,5,15">Classic<span>25 / 5</span></button>
+    <button class="preset" data-p="50,10,20">Deep<span>50 / 10</span></button>
+    <button class="preset" data-p="15,3,10">Sprint<span>15 / 3</span></button>
   </div>
   <div class="durs">
-    <div class="dur" data-i="0" style="--c1:#ff9a3c;--c2:#ff4f5e"><i class="sw"></i><div class="nm"><b>Focus</b><small>Heads-down time</small></div>
+    <div class="dur" data-i="0"><span class="nm">Focus</span>
       <div class="step"><button data-d="-5" aria-label="Five minutes less">−</button><output id="v0">25</output><button data-d="5" aria-label="Five minutes more">+</button></div></div>
-    <div class="dur" data-i="1" style="--c1:#c6e86a;--c2:#46d6a0"><i class="sw"></i><div class="nm"><b>Short break</b><small>Stretch, sip, breathe</small></div>
+    <div class="dur" data-i="1"><span class="nm">Short break</span>
       <div class="step"><button data-d="-1" aria-label="One minute less">−</button><output id="v1">5</output><button data-d="1" aria-label="One minute more">+</button></div></div>
-    <div class="dur" data-i="2" style="--c1:#ff9f7a;--c2:#d8579f"><i class="sw"></i><div class="nm"><b>Long break</b><small>After every 4 focus sessions</small></div>
+    <div class="dur" data-i="2"><span class="nm">Long break</span>
       <div class="step"><button data-d="-5" aria-label="Five minutes less">−</button><output id="v2">15</output><button data-d="5" aria-label="Five minutes more">+</button></div></div>
   </div>
-  <div class="cycle-bar" id="cycle-bar" aria-hidden="true"></div>
+  <p id="cycle-sum" class="sum"></p>
   <div id="settings-extra"></div>
-  <button id="save-settings" class="cta small wide">Save rhythm</button>
+  <button id="save-settings" class="save">Save</button>
 </aside>`;
 
 export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
@@ -156,17 +153,22 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   });
   // Name every icon button for screen readers (platforms add theirs right after mount).
   setTimeout(() => $$('button[title]').forEach((b) => b.setAttribute('aria-label', b.title)));
-  // Keep the mascot sitting on top of the digits whatever the window size or mode.
-  const timeEl = $('#time');
-  const anchor = () => { const r = timeEl.getBoundingClientRect(); if (r.height) sc('setAnchor', r.top + r.height * 0.16); };
-  new ResizeObserver(anchor).observe(timeEl);
-  addEventListener('resize', anchor);
-  [300, 900, 1500].forEach((ms) => setTimeout(anchor, ms));
-  setInterval(anchor, 1000); // one cheap measurement a second keeps it right after any transition
-  timer.addEventListener('transitionend', anchor);
-
   // Clicking or tapping anywhere that isn't a control makes the mascot smile and squish.
-  addEventListener('pointerdown', (e) => { if (!e.target.closest('button, input, a, .sheet, .lofi-card')) sc('react'); });
+  // Press on the avatar to grab and stretch it (Mario 64 style); a press elsewhere makes it smile.
+  const isControl = (el) => el.closest('button, input, a, .sheet, .lofi-card, .intent, .log, .phases');
+  let held = false, overAt = 0;
+  addEventListener('pointerdown', (e) => {
+    if (isControl(e.target) || document.body.classList.contains('sheet-open')) return;
+    if (sc('grab', e.clientX, e.clientY)) { held = true; document.body.classList.add('grabbing'); e.preventDefault(); }
+    else sc('react');
+  });
+  addEventListener('pointermove', (e) => {
+    if (held) { sc('drag', e.clientX, e.clientY); return; }
+    const now = performance.now();
+    if (now - overAt > 80 && e.pointerType === 'mouse') { overAt = now; document.body.classList.toggle('grabbable', !isControl(e.target) && !!sc('isOver', e.clientX, e.clientY)); }
+  });
+  const letGo = () => { if (!held) return; held = false; document.body.classList.remove('grabbing'); sc('release'); };
+  addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo); addEventListener('blur', letGo);
   addEventListener('pointermove', (e) => sc('pointer', (e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
   addEventListener('resize', placeSlider);
 
@@ -184,9 +186,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   function renderDur() {
     vals.forEach((m, i) => ($('#v' + i).textContent = m));
     const total = vals[0] * 4 + vals[1] * 3 + vals[2];
-    $('#cycle-sum').textContent = `One full cycle takes ${fmtH(total)}, with ${fmtH(vals[0] * 4)} of focus.`;
-    const seq = [0, 1, 0, 1, 0, 1, 0, 2];
-    $('#cycle-bar').innerHTML = seq.map((k) => `<i class="k${k}" style="flex:${vals[k]}"></i>`).join('');
+    $('#cycle-sum').textContent = `A full cycle is ${fmtH(total)}.`;
     $$('.preset').forEach((b) => b.classList.toggle('on', b.dataset.p === vals.join(',')));
   }
   async function openSettings() {
@@ -269,7 +269,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     on(e, f) { (listeners[e] ||= []).push(f); },
     emit,
     begin, toggle, placeSlider,
-    setLayout: (name) => { sc('setLayout', name); setTimeout(() => { const r = $('#time').getBoundingClientRect(); if (r.height) sc('setAnchor', r.top + r.height * 0.16); }, 450); },
+    setLayout: (name) => sc('setLayout', name),
     get state() { return st; },
     $, $$
   };

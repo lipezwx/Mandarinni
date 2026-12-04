@@ -10,12 +10,13 @@ body.mini{border-radius:50%}
 body.mini .glass{border-radius:50%}
 body.mini #root{border-radius:50%;-webkit-app-region:drag}
 
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:96px;margin-top:16px;align-items:end}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:96px;margin-top:8px;padding-top:16px;border-top:1px solid rgba(255,255,255,.05);align-items:end}
 .week div{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
-.week i{position:relative;width:100%;height:calc(var(--h) * 70px + 3px);border-radius:6px;background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--hot) 45%,transparent));box-shadow:0 0 18px -4px var(--hot);
-  animation:grow .8s var(--spring) both}
+.week i{position:relative;width:100%;height:calc(var(--h) * 60px + 3px);border-radius:6px;background:rgba(242,232,218,.28);animation:grow .6s var(--spring) both}
 .week b{position:absolute;top:-16px;left:0;right:0;text-align:center;font:500 10px var(--sans);color:var(--dim)}
 .week span{font-size:10px;color:var(--dim)}
 @keyframes grow{from{height:3px}}
-.hint{margin-top:12px;font-size:11px;color:var(--dim)}
+.hint{margin-top:12px;font-size:12px;color:var(--dim)}
 body.mini .lofi-card,body.mini .credits{opacity:0!important;pointer-events:none!important}
+body.mini .time{font-size:52px}
+body.mini .stage{padding-bottom:16px}

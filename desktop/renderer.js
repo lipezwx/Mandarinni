@@ -42,9 +42,9 @@ ui.on('settings-open', (cfg) => {
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
   const vals = days.map((d) => cfg.history?.[d.toISOString().slice(0, 10)] || 0), max = Math.max(4, ...vals);
   $('#settings-extra').innerHTML = `
-    <label class="switch">Keep on top of other windows<input id="ontop" type="checkbox" ${cfg.onTop !== false ? 'checked' : ''}></label>
+    <label class="switch">Keep on top<input id="ontop" type="checkbox" ${cfg.onTop !== false ? 'checked' : ''}></label>
     <label class="switch">Launch at login<input id="login" type="checkbox" ${cfg.openAtLogin ? 'checked' : ''}></label>
     <div class="week">${vals.map((v, i) => `<div><i style="--h:${v / max}"><b>${v || ''}</b></i><span>${'SMTWTFS'[days[i].getDay()]}</span></div>`).join('')}</div>
-    <p class="hint">Ctrl/Cmd+Alt+Space start/pause · +M mini · +K skip · +L lofi, from any app</p>`;
+    <p class="hint">Shortcuts from any app: Ctrl/Cmd+Alt+Space start or pause, +M mini, +K skip, +L lofi</p>`;
 });
 ui.on('settings-save', (cfg) => { cfg.openAtLogin = $('#login')?.checked; cfg.onTop = $('#ontop')?.checked; });
