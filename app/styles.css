@@ -16,33 +16,40 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 kbd{font:500 10px var(--sans);opacity:.55;margin-left:6px;padding:2px 5px;border-radius:5px;background:rgba(0,0,0,.12)}
 
 /* Layers, back to front: glass > giant word > 3D fruit > grain > UI */
-.glass{position:absolute;inset:0;border-radius:inherit;background:radial-gradient(120% 90% at 50% 110%,#2a0f0c,transparent 60%),linear-gradient(180deg,rgba(24,13,9,.86),rgba(10,6,5,.94))}
-body.web .glass{background:radial-gradient(120% 90% at 50% 110%,#2a0f0c,transparent 60%),linear-gradient(180deg,#170d09,#0a0605)}
+.glass{position:absolute;inset:0;border-radius:inherit;background:radial-gradient(120% 80% at 50% 0%,#252321,transparent 70%),linear-gradient(180deg,#171615,#0c0b0b)}
+body.web .glass{background:radial-gradient(120% 80% at 50% 0%,#252321,transparent 70%),linear-gradient(180deg,#171615,#0b0a0a)}
+body.desktop .glass{background:radial-gradient(120% 80% at 50% 0%,rgba(37,35,33,.9),transparent 70%),linear-gradient(180deg,rgba(23,22,21,.94),rgba(12,11,11,.97))}
 body.desktop .glass{box-shadow:inset 0 0 0 1px rgba(255,214,160,.1),inset 0 1px 0 rgba(255,236,200,.16)}
 
 /* Aurora: two soft colour fields drifting behind everything. Only transform animates (GPU-composited). */
 .aurora{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
 .aurora i{position:absolute;width:90vmax;height:90vmax;border-radius:50%;will-change:transform;opacity:.55;transition:opacity 1s}
-.aurora i:first-child{left:-25vmax;top:-35vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 55%,transparent),transparent);animation:driftA 26s ease-in-out infinite alternate}
-.aurora i:last-child{right:-35vmax;bottom:-45vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--hot) 50%,transparent),transparent);animation:driftB 32s ease-in-out infinite alternate}
-body.running .aurora i{opacity:.75}
+.aurora i:first-child{left:-25vmax;top:-35vmax;background:radial-gradient(closest-side,rgba(236,226,210,.10),transparent);animation:driftA 26s ease-in-out infinite alternate}
+.aurora i:last-child{right:-35vmax;bottom:-45vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 28%,transparent),transparent);animation:driftB 32s ease-in-out infinite alternate}
+body.running .aurora i{opacity:.7}
 @keyframes driftA{to{transform:translate(18vmax,14vmax) scale(1.15)}}
 @keyframes driftB{to{transform:translate(-16vmax,-10vmax) scale(.9)}}
+/* Lofi: rain sliding down the glass (one tiled SVG moved with transform) and a soft vignette */
+.rain{position:absolute;left:0;right:0;top:-100%;height:200%;pointer-events:none;opacity:.10;will-change:transform;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='220'%3E%3Cg stroke='%23ece2d2' stroke-linecap='round' stroke-width='1'%3E%3Cpath d='M12 10l-3 22'/%3E%3Cpath d='M58 70l-3 16'/%3E%3Cpath d='M101 20l-3 26'/%3E%3Cpath d='M33 130l-2 14'/%3E%3Cpath d='M84 150l-3 22'/%3E%3Cpath d='M126 100l-2 12'/%3E%3Cpath d='M20 190l-3 18'/%3E%3C/g%3E%3C/svg%3E");
+  animation:rain 3.2s linear infinite}
+@keyframes rain{to{transform:translate(-14px,50%)}}
+.vignette{position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(130% 100% at 50% 45%,transparent 55%,rgba(0,0,0,.55))}
 .giant{position:absolute;top:50%;left:0;display:flex;white-space:nowrap;transform:translateY(-50%);pointer-events:none;
   font:italic 400 clamp(220px,62vh,720px)/.8 var(--serif);letter-spacing:-.04em;color:transparent;
-  -webkit-text-stroke:1px color-mix(in srgb,var(--accent) 22%,transparent);opacity:.9;will-change:transform;
+  -webkit-text-stroke:1px rgba(236,226,210,.07);opacity:.9;will-change:transform;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 .giant span{animation:marquee 60s linear infinite}
 body.running .giant span{animation-duration:34s}
 @keyframes marquee{to{transform:translateX(-100%)}}
 
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;animation:fadein 1.6s .1s var(--ease) both}
-.grain{position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.09;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 @keyframes fadein{from{opacity:0}}
 
-.glassy{background:rgba(40,24,14,.26);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+.glassy{background:rgba(30,28,27,.42);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
   box-shadow:inset 0 0 0 1px rgba(255,222,186,.1),inset 0 1px 0 rgba(255,240,220,.12)}
 
 .bar{position:absolute;top:0;left:0;right:0;height:48px;display:flex;align-items:center;padding:0 12px;z-index:6;-webkit-app-region:drag}
@@ -99,7 +106,7 @@ body:has(#welcome.hidden) .brand{opacity:1}
 @keyframes blink{50%{opacity:.25}}
 .running .time{transform:scale(1.03)}
 .label{font:italic 400 clamp(17px,2.8vh,26px) var(--serif);color:var(--dim);margin-top:4px;transition:color .5s;text-shadow:0 2px 16px rgba(0,0,0,.5)}
-.running .label{color:var(--accent)}
+.running .label{color:var(--cream)}
 .flash .time{animation:flash 1.2s var(--ease)}
 @keyframes flash{30%{transform:scale(1.1);color:#fff;text-shadow:0 0 70px var(--hot),0 0 24px var(--accent)}}
 
@@ -125,7 +132,7 @@ body:has(#welcome.hidden) .brand{opacity:1}
 body.sheet-open .scrim{opacity:1;pointer-events:auto}
 body.sheet-open .view{filter:blur(6px);transform:scale(.985)}
 .sheet{position:absolute;left:12px;right:12px;bottom:12px;z-index:8;max-width:460px;margin:0 auto;padding:10px 22px 22px;border-radius:28px;
-  background:linear-gradient(180deg,rgba(52,28,18,.82),rgba(22,12,9,.9));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  background:linear-gradient(180deg,rgba(38,36,34,.88),rgba(18,17,16,.94));-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
   box-shadow:0 30px 80px -20px rgba(0,0,0,.7),0 0 0 1px rgba(255,222,186,.1),inset 0 1px 0 rgba(255,240,220,.14),0 -20px 60px -30px color-mix(in srgb,var(--hot) 60%,transparent);
   transform:translateY(calc(100% + 24px));opacity:0;transition:transform .6s var(--spring),opacity .35s;max-height:calc(100% - 24px);overflow:auto;scrollbar-width:none}
 .sheet.open{transform:none;opacity:1}
@@ -211,3 +218,24 @@ body.lofi #welcome{padding-bottom:calc(9vh + 24px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 .hint-start{font-size:12px;color:var(--dim);margin-top:14px;opacity:0;animation:rise 1s 1.5s var(--ease) forwards}
+
+/* Simple labelled pill for the one main extra (Lofi) */
+.pill{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px 0 11px;margin-right:4px;border-radius:999px;-webkit-app-region:no-drag;
+  font:500 12.5px var(--sans);color:var(--cream);background:rgba(236,226,210,.07);box-shadow:inset 0 0 0 1px rgba(236,226,210,.1);transition:background .25s,box-shadow .25s,transform .3s var(--spring)}
+.pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.pill:hover{background:rgba(236,226,210,.12)}.pill:active{transform:scale(.95)}
+.pill.on{color:#1a0d00;background:var(--citrus);box-shadow:0 6px 20px -6px var(--hot)}
+.pill.on .eq i{background:#1a0d00}
+.lofi-btn .eq{position:static;display:none}
+body.lofi .lofi-btn .eq{display:inline-flex}
+/* Vinyl that spins while the radio plays */
+.vinyl{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-2px;
+  background:radial-gradient(circle,var(--accent) 0 18%,#111 19% 30%,#2a2826 31% 40%,#111 41% 60%,#2a2826 61% 70%,#111 71%);animation:spin 1.8s linear infinite;animation-play-state:paused}
+body.lofi:not(.lofi-loading) .vinyl{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Settings option rows */
+.opt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;font-size:13px}
+.seg{display:flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.05)}
+.seg button{padding:6px 11px;border-radius:999px;font:500 12px var(--sans);color:var(--dim);transition:background .25s,color .25s}
+.seg button.on{background:var(--citrus);color:#1a0d00}
+.chip.fit{flex:none;padding:7px 14px}

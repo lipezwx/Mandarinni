@@ -13,6 +13,8 @@ const TEMPLATE = `
 <div class="aurora" aria-hidden="true"><i></i><i></i></div>
 <div class="giant" aria-hidden="true"><span>Mandarinni&nbsp;Mandarinni&nbsp;</span><span>Mandarinni&nbsp;Mandarinni&nbsp;</span></div>
 <canvas id="gl" aria-hidden="true"></canvas>
+<div class="rain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 <header class="bar">
   <div class="slot" id="bar-left"><span class="brand">Mandarinni</span></div>

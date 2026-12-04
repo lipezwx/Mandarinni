@@ -40,7 +40,7 @@ function createWindow() {
       : { transparent: true }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true }
   });
-  win.setAlwaysOnTop(true, 'floating');
+  win.setAlwaysOnTop(data.onTop !== false, 'floating');
   win.loadFile(path.join(__dirname, 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.on('close', () => { if (!mini) data.bounds = win.getBounds(); save(); });
@@ -118,11 +118,12 @@ ipcMain.handle('cmd', (_e, name, ...args) => {
     case 'close': return app.quit();
     case 'mini': return setMini(args[0] ?? !mini);
     case 'lofiState': lofiOn = !!args[0]; buildMenu(!!(last && last.running)); return null;
-    case 'getConfig': return { durations: data.durations, openAtLogin: app.getLoginItemSettings().openAtLogin, history: data.stats };
+    case 'getConfig': return { durations: data.durations, openAtLogin: app.getLoginItemSettings().openAtLogin, onTop: win.isAlwaysOnTop(), history: data.stats };
     case 'saveConfig': {
       const cfg = args[0] || {};
       if (Array.isArray(cfg.durations)) { data.durations = cfg.durations; core.configure(...data.durations); }
       if (typeof cfg.openAtLogin === 'boolean') app.setLoginItemSettings({ openAtLogin: cfg.openAtLogin });
+      if (typeof cfg.onTop === 'boolean') { data.onTop = cfg.onTop; win.setAlwaysOnTop(cfg.onTop, 'floating'); }
       save(); return true;
     }
   }

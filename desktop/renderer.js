@@ -12,14 +12,11 @@ const ui = mountUI({
 const { $ } = ui;
 const icon = (id, title, path, cls = '') => `<button id="${id}" class="icon ${cls}" title="${title}"><svg viewBox="0 0 16 16">${path}</svg></button>`;
 
-$('#bar-left').insertAdjacentHTML('afterbegin',
-  icon('pin', 'Keep on top', '<path d="M9.5 1.5l5 5-2 .8-2.6 2.6.3 3.4-1 1-3-3-4 4-.7-.7 4-4-3-3 1-1 3.4.3 2.6-2.6z"/>', 'on'));
 $('#bar-right').insertAdjacentHTML('beforeend',
   icon('mini', 'Mini orb (Ctrl/Cmd+Alt+M)', '<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.6"/>') +
   icon('min', 'Minimize', '<path d="M3 8h10"/>') +
   icon('close', 'Quit', '<path d="M4 4l8 8M12 4l-8 8"/>'));
 
-$('#pin').onclick = async () => $('#pin').classList.toggle('on', await api.cmd('pin'));
 $('#mini').onclick = () => api.cmd('mini', true);
 $('#min').onclick = () => api.cmd('minimize');
 $('#close').onclick = () => api.cmd('close');
@@ -45,8 +42,9 @@ ui.on('settings-open', (cfg) => {
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
   const vals = days.map((d) => cfg.history?.[d.toISOString().slice(0, 10)] || 0), max = Math.max(4, ...vals);
   $('#settings-extra').innerHTML = `
+    <label class="switch">Keep on top of other windows<input id="ontop" type="checkbox" ${cfg.onTop !== false ? 'checked' : ''}></label>
     <label class="switch">Launch at login<input id="login" type="checkbox" ${cfg.openAtLogin ? 'checked' : ''}></label>
     <div class="week">${vals.map((v, i) => `<div><i style="--h:${v / max}"><b>${v || ''}</b></i><span>${'SMTWTFS'[days[i].getDay()]}</span></div>`).join('')}</div>
     <p class="hint">Ctrl/Cmd+Alt+Space start/pause · +M mini · +K skip · +L lofi, from any app</p>`;
 });
-ui.on('settings-save', (cfg) => { cfg.openAtLogin = $('#login')?.checked; });
+ui.on('settings-save', (cfg) => { cfg.openAtLogin = $('#login')?.checked; cfg.onTop = $('#ontop')?.checked; });

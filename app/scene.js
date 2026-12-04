@@ -93,10 +93,10 @@ export function createScene(THREE, canvas) {
     s.scale.setScalar(size); s.position.set(x, y, z); rig.add(s); return s;
   };
   const aura = sprite(accent, 0.3, 4.2, 0, 0, -1.2);
-  const aura2 = sprite(hot, 0.18, 6.5, 0.5, -0.6, -2);
+  const aura2 = sprite(hot, 0.08, 6.5, 0.5, -0.6, -2);
 
   // --- Light
-  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x2a1406, 1.2));
+  scene.add(new THREE.HemisphereLight(0xf4ede4, 0x1a1816, 1.2));
   const key = new THREE.DirectionalLight(0xffe2b8, 2.8); key.position.set(-3, 4, 5); scene.add(key);
   const rim = new THREE.DirectionalLight(0xff6a3a, 2.4); rim.position.set(3, 1.5, -4); scene.add(rim);
 
@@ -141,7 +141,8 @@ export function createScene(THREE, canvas) {
         gl_PointSize = (1.5 + aSeed * 4.) * uScale / -mv.z;
         gl_Position = projectionMatrix * mv; vA = .3 + .7 * fract(aSeed * 7.31); vS = aSeed; }`,
     fragmentShader: `uniform vec3 uA, uB; uniform float uOpacity; varying float vA; varying float vS;
-      void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(uA, uB, vS), smoothstep(.5, 0., d) * vA * uOpacity); }`
+      void main(){ float d = length(gl_PointCoord - .5); vec3 c = vS > .8 ? mix(uA, uB, (vS - .8) * 5.) : vec3(.93, .89, .82);
+        gl_FragColor = vec4(c, smoothstep(.5, 0., d) * vA * uOpacity * (vS > .8 ? 1. : .55)); }`
   });
   rig.add(new THREE.Points(pg, pMat));
 
@@ -184,9 +185,9 @@ export function createScene(THREE, canvas) {
     rig.position.y = ly; rig.scale.setScalar(ls);
     rig.rotation.set(rx, ry, 0);
     rimMat.uniforms.uPow.value = 0.8 + run * 0.5 + burst * 1.2;
-    aura.material.opacity = 0.26 + run * 0.14 + breathe * 0.04 * m + burst * 0.5;
+    aura.material.opacity = 0.2 + run * 0.12 + breathe * 0.04 * m + burst * 0.5;
     aura.scale.setScalar(4.2 + run * 0.4 + burst * 2);
-    aura2.material.opacity = 0.14 + run * 0.1;
+    aura2.material.opacity = 0.06 + run * 0.06;
     ringUniforms.uP.value = shown; ringUniforms.uOn.value = lr;
     const ang = Math.PI / 2 - shown * Math.PI * 2;
     head.position.set(Math.cos(ang) * 1.5, Math.sin(ang) * 1.5, 0.01);

@@ -23,13 +23,14 @@ function loadApi() {
   return apiReady;
 }
 
-export function mountLofi(ui, { slot = '#bar-right', toast = () => {} } = {}) {
+export function mountLofi(ui, { slot = '#bar-right', toast = () => {}, onUnavailable } = {}) {
+  const unavailable = (msg) => (onUnavailable ? onUnavailable() : toast(msg));
   const { $ } = ui;
-  $(slot).insertAdjacentHTML('afterbegin', `<button id="lofi" class="icon lofi-btn" title="Lofi radio (L)"><svg viewBox="0 0 16 16"><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2"/><rect x="2" y="9.5" width="3" height="4.5" rx="1.2"/><rect x="11" y="9.5" width="3" height="4.5" rx="1.2"/></svg><span class="eq"><i></i><i></i><i></i></span></button>`);
+  $(slot).insertAdjacentHTML('afterbegin', `<button id="lofi" class="pill lofi-btn" title="Lofi radio (L)"><svg viewBox="0 0 16 16"><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2"/><rect x="2" y="9.5" width="3" height="4.5" rx="1.2"/><rect x="11" y="9.5" width="3" height="4.5" rx="1.2"/></svg><span class="lbl">Lofi</span><span class="eq"><i></i><i></i><i></i></span></button>`);
   document.getElementById('root').insertAdjacentHTML('beforeend', `
     <div id="lofi-card" class="lofi-card glassy" aria-hidden="true">
       <div class="lofi-frame"><div id="lofi-player"></div></div>
-      <div class="lofi-meta"><b id="lofi-title">Tuning in…</b><span id="lofi-by"></span></div>
+      <div class="lofi-meta"><b id="lofi-title">Tuning in…</b><span><i class="vinyl" aria-hidden="true"></i><span id="lofi-by"></span></span></div>
       <div class="lofi-actions">
         <button id="lofi-next" class="chip" title="Another station">Shuffle</button>
         <button id="lofi-stop" class="chip ghosty" title="Stop">Stop</button>
@@ -58,7 +59,7 @@ export function mountLofi(ui, { slot = '#bar-right', toast = () => {} } = {}) {
     credits(station.title, station.by);
     ui.emit('lofi', true);
     let YT;
-    try { YT = await loadApi(); } catch { stop(); toast('Lofi radio needs an internet connection'); return; }
+    try { YT = await loadApi(); } catch { stop(); unavailable('Lofi radio needs an internet connection'); return; }
     if (!on) return;
     if (player) { player.loadVideoById(station.id); return; }
     player = new YT.Player('lofi-player', {
@@ -76,7 +77,7 @@ export function mountLofi(ui, { slot = '#bar-right', toast = () => {} } = {}) {
           }
         },
         onError: () => { // offline stream, removed video or embedding blocked: try another station
-          if (++tries > STATIONS.length) { stop(); toast('No lofi station is reachable right now'); return; }
+          if (++tries > STATIONS.length) { stop(); unavailable('No lofi station is reachable right now'); return; }
           play(pick());
         }
       }

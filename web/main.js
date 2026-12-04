@@ -41,19 +41,18 @@ const { $ } = ui;
 
 // ---------- Bar buttons
 const icon = (id, title, path) => `<button id="${id}" class="icon" title="${title}"><svg viewBox="0 0 16 16">${path}</svg></button>`;
+// Only two icons up top (plus Lofi): fullscreen and settings. Everything else lives in settings.
 $('#bar-right').insertAdjacentHTML('afterbegin',
-  icon('sound', 'Ambient sound (A)', '<path d="M2.5 6v4h2.5l3.5 3V3L5 6z"/><path class="w" d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.6a6 6 0 0 1 0 8.8"/>') +
-  icon('share', 'Copy link with these durations', '<path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.6 2.6 0 0 1 3.7 3.7L10.7 8M9 11.5l-1.3 1.3a2.6 2.6 0 0 1-3.7-3.7L5.3 8"/>') +
-  icon('full', 'Fullscreen focus (F)', '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>'));
+  icon('full', 'Fullscreen (F)', '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>'));
 
 $('#full').onclick = toggleFull;
 function toggleFull() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
 document.addEventListener('fullscreenchange', () => { $('#full').classList.toggle('on', !!document.fullscreenElement); setTimeout(ui.placeSlider, 300); });
 
-$('#share').onclick = async () => {
+async function shareLink() {
   const u = new URL(location.href); u.search = `?f=${durations[0]}&s=${durations[1]}&l=${durations[2]}`;
-  try { await navigator.clipboard.writeText(u.href); toast('Link copied with your durations'); } catch { toast(u.href); }
-};
+  try { await navigator.clipboard.writeText(u.href); toast('Link copied with your rhythm'); } catch { toast(u.href); }
+}
 
 // ---------- Ambient sound, generated live with Web Audio (no audio files)
 const MODES = ['off', 'rain', 'brown', 'cafe'];
@@ -73,7 +72,7 @@ function noiseBuffer(ctx, kind) {
 }
 function setSound(m) {
   mode = m; store.set('sound', m);
-  $('#sound').classList.toggle('on', m !== 'off');
+  document.querySelectorAll('#sound-seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
   if (src) { const old = src; gain.gain.setTargetAtTime(0, actx.currentTime, 0.3); setTimeout(() => old.stop(), 1200); src = null; }
   if (m === 'off') return;
   actx ||= new AudioContext();
@@ -86,7 +85,17 @@ function setSound(m) {
   src.connect(filter).connect(gain); src.start();
   gain.gain.setTargetAtTime(m === 'rain' ? 0.18 : 0.32, actx.currentTime, 0.6);
 }
-$('#sound').onclick = () => { if (document.body.classList.contains('lofi')) $('#lofi-stop').click(); setSound(MODES[(MODES.indexOf(mode) + 1) % MODES.length]); toast(MODE_NAME[mode]); };
+function pickSound(m) { if (m !== 'off' && document.body.classList.contains('lofi')) $('#lofi-stop').click(); setSound(m); }
+
+// Settings extras on the web: background sound (offline, generated live) and the share link.
+ui.on('settings-open', () => {
+  $('#settings-extra').innerHTML = `
+    <div class="opt-row"><span>Background sound</span>
+      <div id="sound-seg" class="seg">${MODES.map((m) => `<button data-m="${m}" class="${m === mode ? 'on' : ''}">${{ off: 'Off', rain: 'Rain', brown: 'Brown', cafe: 'Hum' }[m]}</button>`).join('')}</div></div>
+    <div class="opt-row"><span>Share this rhythm</span><button id="share" class="chip ghosty fit">Copy link</button></div>`;
+  document.querySelectorAll('#sound-seg button').forEach((b) => (b.onclick = () => pickSound(b.dataset.m)));
+  $('#share').onclick = shareLink;
+});
 
 // ---------- Intention for the current focus + today's log
 $('#extras').innerHTML = `
@@ -125,7 +134,7 @@ function chime() {
 
 ui.on('key', (e) => {
   if (e.code === 'KeyF') toggleFull();
-  else if (e.code === 'KeyA') $('#sound').click();
+  else if (e.code === 'KeyA') pickSound(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
 });
 ui.on('begin', () => { const m = store.get('sound', 'off'); if (m !== 'off') setSound(m); });
 
@@ -135,7 +144,8 @@ function toast(msg) {
 }
 
 // Lofi radio (stops the generated ambient sound so the two never overlap)
-mountLofi(ui, { toast });
+// If YouTube can't be reached, fall back to the built-in rain so the music button always does something.
+mountLofi(ui, { toast, onUnavailable: () => { pickSound('rain'); toast('Lofi is offline, playing soft rain instead'); } });
 ui.on('lofi', (playing) => { if (playing && mode !== 'off') setSound('off'); });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
