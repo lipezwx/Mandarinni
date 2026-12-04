@@ -156,6 +156,17 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   });
   // Name every icon button for screen readers (platforms add theirs right after mount).
   setTimeout(() => $$('button[title]').forEach((b) => b.setAttribute('aria-label', b.title)));
+  // Keep the mascot sitting on top of the digits whatever the window size or mode.
+  const timeEl = $('#time');
+  const anchor = () => { const r = timeEl.getBoundingClientRect(); if (r.height) sc('setAnchor', r.top + r.height * 0.16); };
+  new ResizeObserver(anchor).observe(timeEl);
+  addEventListener('resize', anchor);
+  [300, 900, 1500].forEach((ms) => setTimeout(anchor, ms));
+  setInterval(anchor, 1000); // one cheap measurement a second keeps it right after any transition
+  timer.addEventListener('transitionend', anchor);
+
+  // Clicking or tapping anywhere that isn't a control makes the mascot smile and squish.
+  addEventListener('pointerdown', (e) => { if (!e.target.closest('button, input, a, .sheet, .lofi-card')) sc('react'); });
   addEventListener('pointermove', (e) => sc('pointer', (e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
   addEventListener('resize', placeSlider);
 
@@ -258,7 +269,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     on(e, f) { (listeners[e] ||= []).push(f); },
     emit,
     begin, toggle, placeSlider,
-    setLayout: (name) => sc('setLayout', name),
+    setLayout: (name) => { sc('setLayout', name); setTimeout(() => { const r = $('#time').getBoundingClientRect(); if (r.height) sc('setAnchor', r.top + r.height * 0.16); }, 450); },
     get state() { return st; },
     $, $$
   };

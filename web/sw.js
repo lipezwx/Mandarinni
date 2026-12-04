@@ -1,5 +1,5 @@
 // Offline cache: app shell + Three.js + fonts. Network first for the shell, cache first for the rest.
-const CACHE = 'mandarinni-v5';
+const CACHE = 'mandarinni-v6';
 const SHELL = ['./', './index.html', './main.js', './web.css', './manifest.webmanifest',
   '../app/styles.css', '../app/ui.js', '../app/scene.js', '../app/core.js', '../app/lofi.js', '../assets/icon-192.png', '../assets/icon-512.png',
   '../assets/fonts/sacramento.woff2', '../assets/fonts/caveat.woff2', '../assets/fonts/outfit.woff2'];

@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/screenshots/web-welcome.jpg" alt="Mandarinni welcome screen: a 3D mandarin above a giant Mandarinni wordmark" width="100%"></p>
 
-A pomodoro timer built around a cel-shaded 3D mandarin wearing headphones (Three.js), on a calm, nearly monochrome lofi backdrop (rain on the glass, film grain, drifting dust) where orange is kept for what matters: the fruit, the progress halo and the buttons. It comes in two versions that share one UI (`app/`) but have different features.
+A pomodoro timer with a living 3D mascot (Three.js): a squishy clay-orange mandarin with black capsule eyes and a leaf on top, in the spirit of Grok Bot avatars. It follows your cursor with its head and eyes, blinks, squishes, smiles when you click, hops when a session starts, spins when one ends and nods along to the lofi radio. All of it sits on a calm, nearly monochrome lofi backdrop (rain on the glass, film grain, drifting dust) where orange is kept for what matters: the fruit, the progress halo and the buttons. It comes in two versions that share one UI (`app/`) but have different features.
 
 **[Open the web app](https://lipezwx.github.io/Mandarinni/)** · or run the desktop app (below)
 
@@ -38,7 +38,7 @@ Stations are 24/7 live streams by [Lofi Girl](https://www.youtube.com/@LofiGirl)
 The welcome screen writes "hello" by hand, then olá, hola, bonjour, ciao and hallo, in Sacramento. Labels use Caveat, a casual hand, and the digits and buttons stay in Outfit so the timer is easy to read. All three are self-hosted under the SIL Open Font License in `assets/fonts/`. The app icon, a cartoon mandarin wearing headphones under a crescent moon, is drawn in code on an iOS-style squircle.
 
 ## Performance
-The fruit uses toon materials with ink outlines (back faces pushed out along their normals), a cheap fresnel rim and sprite glows instead of post-processing bloom, caps the pixel ratio, drops to 30 fps while the timer is paused, and stops rendering when the window is hidden. The drifting background is two gradients moved with `transform` only.
+The mascot is one matte clay material with vertex-colour shading, two tiny eye meshes and a spring-driven leaf; glows are sprites instead of post-processing bloom. It caps the pixel ratio, drops to 30 fps while the timer is paused, and stops rendering when the window is hidden. The drifting background is two gradients moved with `transform` only.
 
 ## Web
 Live at **https://lipezwx.github.io/Mandarinni/** (deployed by `.github/workflows/pages.yml`).

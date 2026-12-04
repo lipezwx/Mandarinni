@@ -1,9 +1,10 @@
-// Three.js lofi mandarin: cel-shaded with ink outlines, a sleepy face and headphones, a soft rim and aura,
-// a gradient progress halo and drifting zest particles.
+// Mandarinni's mascot: a soft, squishy clay-orange blob with black capsule eyes and a leaf on top,
+// in the spirit of Grok Bot avatars. It turns its head and eyes toward the cursor, blinks, squishes,
+// and reacts to clicks, sessions and music. Around it: a progress halo and drifting dust.
 // THREE is injected so web (CDN) and desktop (node_modules) can load it from different places.
 //
-// Performance: standard (not physical) material, fewer segments and particles, pixel ratio capped,
-// antialias only on low-DPI screens, 30 fps while paused, and no rendering while the page is hidden.
+// Performance: one matte material for the body, tiny eye meshes, no post-processing, pixel ratio capped,
+// antialias only on low-DPI screens, 30 fps while nothing is happening, nothing drawn while hidden.
 export function createScene(THREE, canvas) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dpr = Math.min(devicePixelRatio || 1, 1.75);
@@ -11,133 +12,103 @@ export function createScene(THREE, canvas) {
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
   camera.position.set(0, 0, 7);
-  const rig = new THREE.Group();
-  const fruit = new THREE.Group();
-  scene.add(rig); rig.add(fruit);
 
-  // Signature palette per phase: [glow, hot edge]. Focus is tangerine into blood orange.
+  // Phase colours for the halo and dust: [glow, hot edge]
   const PHASE = [[0xff9a3c, 0xff4f5e], [0xc6e86a, 0x46d6a0], [0xff9f7a, 0xd8579f]];
   const accent = new THREE.Color(PHASE[0][0]), accentTarget = accent.clone();
   const hot = new THREE.Color(PHASE[0][1]), hotTarget = hot.clone();
 
-  // --- Lofi toon look: 3-step cel shading, ink outlines (inverted hulls), a sleepy face and headphones.
-  // Toon materials are cheaper than PBR, and each outline is one extra draw of an existing geometry.
-  const steps = new Uint8Array([70, 150, 255]);
-  const ramp = new THREE.DataTexture(steps, 3, 1, THREE.RedFormat);
-  ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
-  const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
-  // Outline: back faces pushed out along their normals (hugs rings and offset parts, unlike scaling)
-  const inkMats = {};
-  const inkMat = (w) => (inkMats[w] ||= new THREE.ShaderMaterial({
-    side: THREE.BackSide, uniforms: { uW: { value: w } },
-    vertexShader: 'uniform float uW; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * uW, 1.); }',
-    fragmentShader: 'void main(){ gl_FragColor = vec4(.118, .082, .07, 1.); }'
-  }));
-  const outline = (mesh, w = 0.03) => {
-    const o = new THREE.Mesh(mesh.geometry, inkMat(w));
-    o.position.copy(mesh.position); o.rotation.copy(mesh.rotation); o.scale.copy(mesh.scale);
-    mesh.parent.add(o); return o;
-  };
+  const halo = new THREE.Group(); scene.add(halo);    // progress ring + dust, stays centred on the timer
+  const rig = new THREE.Group(); scene.add(rig);      // the avatar's place on screen (moves per layout)
+  const head = new THREE.Group(); rig.add(head);      // turns toward the cursor
+  const squish = new THREE.Group(); head.add(squish); // squash and stretch
 
-  // Body: oblate sphere with soft segment lobes and a dimple at the stem
+  // ---------- Body: clay blob, lighter on top and warmer underneath (vertex colours act as soft clay AO)
   const geo = new THREE.SphereGeometry(1, 64, 48);
   const pos = geo.attributes.position, v = new THREE.Vector3();
+  const cols = new Float32Array(pos.count * 3);
+  const top = new THREE.Color(0xffa44a), mid = new THREE.Color(0xff8424), bottom = new THREE.Color(0xd9540c), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    const lat = v.y, phi = Math.atan2(v.z, v.x);
-    v.multiplyScalar(1 + 0.018 * Math.cos(phi * 10) * (1 - lat * lat));
-    v.y *= 0.86;
-    const a = Math.acos(Math.min(1, lat));
-    v.y -= 0.07 * Math.exp(-(a * a) / 0.05);
+    const y = v.y;
+    v.y *= 0.9; v.x *= 1.02; v.z *= 0.96;
     pos.setXYZ(i, v.x, v.y, v.z);
+    if (y > 0) c.copy(mid).lerp(top, y * 0.9); else c.copy(mid).lerp(bottom, Math.min(1, -y * 1.1));
+    cols.set([c.r, c.g, c.b], i * 3);
   }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  const body = new THREE.Mesh(geo, toon(0xf7842a));
-  fruit.add(body); outline(body, 0.028);
+  const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, emissive: 0x2a0e00, emissiveIntensity: 0.6 }));
+  squish.add(body);
 
-  // Fresnel rim kept, but softer: a warm edge on the toon body
+  // Soft warm rim, like light passing through the edge of the clay
   const rimMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, depthFunc: THREE.LessEqualDepth,
-    uniforms: { uA: { value: accent }, uB: { value: hot }, uPow: { value: 0.5 } },
-    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y;
-        gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 uA, uB; uniform float uPow; varying vec3 vN; varying vec3 vV; varying float vY;
-      void main(){ float f = smoothstep(.55, .75, 1. - max(dot(vN, vV), 0.));
-        gl_FragColor = vec4(mix(uB, uA, smoothstep(-.8, .8, vY)), f * uPow); }`
+    uniforms: { uC: { value: new THREE.Color(0xffb36a) }, uPow: { value: 0.35 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uC; uniform float uPow; varying vec3 vN; varying vec3 vV;
+      void main(){ float f = pow(1. - max(dot(vN, vV), 0.), 3.); gl_FragColor = vec4(uC, f * uPow); }`
   });
-  fruit.add(new THREE.Mesh(geo, rimMat));
+  squish.add(new THREE.Mesh(geo, rimMat));
 
-  // Painted highlight and a few pores, like the icon
-  const cream = 0xf2e8da, flat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o });
-  const onSurface = (m, x, y, scale, lift = 1.002) => {
-    const n = new THREE.Vector3(x, y / 0.86, 0); n.z = Math.sqrt(Math.max(0, 1 - n.x * n.x - n.y * n.y));
-    m.position.set(n.x * lift, n.y * 0.86 * lift, n.z * lift);
-    m.lookAt(m.position.clone().multiplyScalar(2)); m.scale.set(...scale); fruit.add(m); return m;
-  };
-  const disc = new THREE.CircleGeometry(1, 24);
-  onSurface(new THREE.Mesh(disc, flat(0xffd59a)), -0.42, 0.42, [0.16, 0.09, 1]);
-  onSurface(new THREE.Mesh(disc, flat(0xffd59a)), -0.2, 0.52, [0.04, 0.04, 1]);
-  for (const [x, y] of [[0.5, 0.25], [0.35, -0.35], [-0.55, -0.2], [0.62, -0.05], [-0.15, -0.5]]) onSurface(new THREE.Mesh(disc, flat(0xd8631c)), x, y, [0.025, 0.025, 1]);
-
-  // Sleepy face: closed eyes, blush and a small smile
-  const arc = new THREE.TorusGeometry(0.07, 0.014, 6, 20, Math.PI);
-  const face = new THREE.Group(); fruit.add(face);
-  const inkFlat = new THREE.MeshBasicMaterial({ color: 0x1e1512 });
-  for (const sx of [-1, 1]) {
-    face.add(onSurface(new THREE.Mesh(arc, inkFlat), sx * 0.27, -0.26, [1, 1, 1], 1.006));
-    const blush = onSurface(new THREE.Mesh(disc, flat(0xff8f86, 0.55)), sx * 0.36, -0.42, [0.075, 0.045, 1]);
-    face.add(blush);
+  // ---------- Eyes: black capsules sitting on the face, each with a small shine
+  const eyeGeo = new THREE.CapsuleGeometry(0.085, 0.16, 6, 16);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 0.22, metalness: 0 });
+  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const happyGeo = new THREE.TorusGeometry(0.085, 0.03, 8, 20, Math.PI);
+  const eyes = [-1, 1].map((side) => {
+    const g = new THREE.Group();
+    const capsule = new THREE.Mesh(eyeGeo, eyeMat); capsule.scale.z = 0.5;
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), shineMat); shine.position.set(-0.03, 0.08, 0.05);
+    const happy = new THREE.Mesh(happyGeo, eyeMat); happy.visible = false; happy.position.y = -0.02;
+    g.add(capsule, shine, happy); squish.add(g);
+    return { g, capsule, shine, happy, side };
+  });
+  // Put an object on the blob's surface at face coordinates (x, y), facing outward
+  const n = new THREE.Vector3();
+  function onFace(obj, x, y, lift = 0.995) {
+    n.set(x / 1.02, y / 0.9, 0); n.z = Math.sqrt(Math.max(0.02, 1 - n.x * n.x - n.y * n.y));
+    obj.position.set(n.x * 1.02 * lift, n.y * 0.9 * lift, n.z * 0.96 * lift);
+    obj.lookAt(obj.position.x * 3, obj.position.y * 3, obj.position.z * 3);
   }
-  const smile = onSurface(new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 16, Math.PI), inkFlat), 0, -0.36, [1, 1, 1], 1.006);
-  smile.rotateZ(Math.PI); face.add(smile);
 
-  // Stem and a chunky toon leaf
-  const green = toon(0x79c25a);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.2, 8), toon(0x5a4a22));
-  stem.position.set(0.0, 0.84, 0); stem.rotation.z = -0.15; fruit.add(stem); outline(stem, 0.018);
-  const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), green);
-  leaf.scale.set(0.34, 0.05, 0.15); leaf.position.set(0.28, 0.95, 0.02); leaf.rotation.set(0.25, 0.3, 0.42);
-  fruit.add(leaf); outline(leaf, 0.09);
+  // ---------- Leaf on top: short stem and a glossy leaf that wobbles behind head movement
+  const leafRoot = new THREE.Group(); leafRoot.position.set(0, 0.86, 0); squish.add(leafRoot);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0x4f6b22, roughness: 0.6 }));
+  stem.position.y = 0.06; leafRoot.add(stem);
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.quadraticCurveTo(0.22, 0.2, 0.62, 0.02); shape.quadraticCurveTo(0.26, -0.16, 0, 0);
+  const leafGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 18 });
+  leafGeo.translate(0, 0, -0.0125);
+  const leafPivot = new THREE.Group(); leafPivot.position.y = 0.12; leafRoot.add(leafPivot);
+  const leaf = new THREE.Mesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x5fbd45, roughness: 0.42, emissive: 0x0d2a06, emissiveIntensity: 0.5 }));
+  leaf.rotation.set(-0.35, 0.5, 0.55); leafPivot.add(leaf);
 
-  // Headphones: cream band and ear cups with dark cushions; they bounce gently when the lofi radio plays
-  const phones = new THREE.Group(); fruit.add(phones);
-  const creamT = toon(cream), dark = toon(0x403a36);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.05, 8, 48, Math.PI), creamT);
-  band.position.y = 0.06; band.rotation.y = 0; phones.add(band); outline(band, 0.02);
-  for (const sx of [-1, 1]) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 28), creamT);
-    cup.rotation.z = Math.PI / 2; cup.position.set(sx * 1.04, 0.06, 0); phones.add(cup); outline(cup, 0.022);
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 24), dark);
-    pad.rotation.z = Math.PI / 2; pad.position.set(sx * 1.14, 0.06, 0); phones.add(pad);
-  }
-  fruit.rotation.x = 0.08;
+  // ---------- Light: soft and warm, like a desk lamp in a dark room
+  scene.add(new THREE.HemisphereLight(0xfff1e2, 0x3a2418, 1.5));
+  const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(-2.5, 3.5, 5); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffb27a, 0.8); fill.position.set(3, -1, 3); scene.add(fill);
+  const back = new THREE.DirectionalLight(0xff7a3a, 1.6); back.position.set(2, 2, -4); scene.add(back);
 
-  // --- Aura: two additive sprites behind the fruit (cheap stand-in for bloom)
+  // ---------- Glow sprites
   const ac = document.createElement('canvas'); ac.width = ac.height = 128;
   const ag = ac.getContext('2d'), grd = ag.createRadialGradient(64, 64, 0, 64, 64, 64);
   grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.35, 'rgba(255,255,255,.45)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
   ag.fillStyle = grd; ag.fillRect(0, 0, 128, 128);
   const glowTex = new THREE.CanvasTexture(ac);
-  const sprite = (color, opacity, size, x, y, z) => {
+  const sprite = (parent, color, opacity, size, x, y, z) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
-    s.scale.setScalar(size); s.position.set(x, y, z); rig.add(s); return s;
+    s.scale.setScalar(size); s.position.set(x, y, z); parent.add(s); return s;
   };
-  const aura = sprite(accent, 0.3, 4.2, 0, 0, -1.2);
-  const aura2 = sprite(hot, 0.08, 6.5, 0.5, -0.6, -2);
+  const aura = sprite(rig, 0xff8a2a, 0.22, 3.6, 0, -0.1, -1.4);
 
-  // --- Light
-  scene.add(new THREE.HemisphereLight(0xf4ede4, 0x2a2420, 1.4));
-  const key = new THREE.DirectionalLight(0xffe2b8, 2.8); key.position.set(-3, 4, 5); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xff6a3a, 2.4); rim.position.set(3, 1.5, -4); scene.add(rim);
-
-  // --- Progress halo: a thin core torus (track, gradient arc, hot head) plus a wide, faint torus
-  // around it as its soft bloom.
+  // ---------- Progress halo: thin core torus + wide faint bloom torus + a glowing comet head
   const ringUniforms = { uP: { value: 0 }, uA: { value: accent }, uB: { value: hot }, uOn: { value: 0 } };
   const ringVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }';
   const ringFrag = (core) => `uniform float uP, uOn; uniform vec3 uA, uB; varying vec2 vUv;
@@ -151,15 +122,15 @@ export function createScene(THREE, canvas) {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: ringUniforms, vertexShader: ringVert, fragmentShader: ringFrag(core)
     }));
     m.rotation.z = -Math.PI / 2; m.scale.x = -1; // start at 12 o'clock, run clockwise
-    rig.add(m);
+    halo.add(m);
   }
-  const head = sprite(0xffffff, 1, 0.24, 0, 1.5, 0.01);
+  const comet = sprite(halo, 0xffffff, 1, 0.24, 0, 1.5, 0.01);
 
-  // --- Zest particles, two-tone
-  const N = reduce ? 80 : 240;
+  // ---------- Dust: warm-white motes, one in five orange
+  const N = reduce ? 80 : 220;
   const pp = new Float32Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    const r = 1.9 + Math.random() * 2.2, a = Math.random() * Math.PI * 2, y = (Math.random() - 0.5) * 2.4;
+    const r = 1.9 + Math.random() * 2.2, a = Math.random() * Math.PI * 2, y = (Math.random() - 0.5) * 2.6;
     pp.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3); seed[i] = Math.random();
   }
   const pg = new THREE.BufferGeometry();
@@ -177,17 +148,33 @@ export function createScene(THREE, canvas) {
         gl_PointSize = (1.5 + aSeed * 4.) * uScale / -mv.z;
         gl_Position = projectionMatrix * mv; vA = .3 + .7 * fract(aSeed * 7.31); vS = aSeed; }`,
     fragmentShader: `uniform vec3 uA, uB; uniform float uOpacity; varying float vA; varying float vS;
-      void main(){ float d = length(gl_PointCoord - .5); vec3 c = vS > .8 ? mix(uA, uB, (vS - .8) * 5.) : vec3(.93, .89, .82);
+      void main(){ float d = length(gl_PointCoord - .5);
+        vec3 c = vS > .8 ? mix(uA, uB, (vS - .8) * 5.) : vec3(.93, .89, .82);
         gl_FragColor = vec4(c, smoothstep(.5, 0., d) * vA * uOpacity * (vS > .8 ? 1. : .55)); }`
   });
-  rig.add(new THREE.Points(pg, pMat));
+  halo.add(new THREE.Points(pg, pMat));
 
-  // --- State + animation
-  const LAYOUT = { welcome: [0.78, 0.58, 0], timer: [0, 0.86, 1], mini: [0, 1.1, 1] };
-  let layout = LAYOUT.welcome, ly = layout[0], ls = 0.2, lr = 0;
-  let music = false, beat = 0, hop = 0, progress = 0, shown = 0, run = 0, running = false, burst = 0, spin = 0, px = 0, py = 0, rx = 0, ry = 0;
-  let t = 0, last = performance.now(), acc = 0, spinAngle = 0;
-  const white = new THREE.Color(0xffffff);
+  // ---------- State
+  // Layouts: [avatar y, avatar scale, halo on]. In the timer the avatar peeks over the digits.
+  // A null y means "sit on top of the timer digits", measured from the page (see setAnchor).
+  const LAYOUT = { welcome: [0.95, 0.58, 0], timer: [null, 0.4, 1], mini: [null, 0.62, 1] };
+  let anchorClientY = null;
+  const anchorY = (scale) => {
+    const h = canvas.clientHeight || 1;
+    if (anchorClientY == null) return 0.9;
+    const world = (1 - 2 * anchorClientY / h) * Math.tan((camera.fov * Math.PI) / 360) * camera.position.z;
+    return world + 0.9 * scale * 0.72; // overlap the digits by about a quarter of its height
+  };
+  const targetY = () => (layout[0] == null ? anchorY(layout[1]) : layout[0]);
+  let layout = LAYOUT.welcome, ly = 0.62, ls = 0.2, lr = 0;
+  let progress = 0, shown = 0, run = 0, running = false, burst = 0, music = false;
+  let px = 0, py = 0, lastMove = -10, lookX = 0, lookY = 0, lookD = 1;
+  let sq = 0, sqV = 0;      // squash spring: + squashed, - stretched
+  let leafA = 0, leafV = 0; // leaf wobble spring
+  let prevYaw = 0, prevPx = 0, prevPy = 0;
+  let blinkAt = 2, blinkT = -1, doubleBlink = false, happyUntil = 0, spin = 0, spinAngle = 0, hopT = -1;
+  let t = 0, last = performance.now(), acc = 0;
+  const white = new THREE.Color(0xffffff), proj = new THREE.Vector3();
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -200,46 +187,99 @@ export function createScene(THREE, canvas) {
   new ResizeObserver(resize).observe(canvas); resize();
 
   const lerp = (a, b, k) => a + (b - a) * k;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   function frame(now) {
     acc += Math.min((now - last) / 1000, 0.1); last = now;
-    // Full frame rate while running, bursting or changing layout; 30 fps when idle.
-    const busy = running || music || burst > 0.02 || Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - layout[0]) > 0.01;
+    // Full rate while something moves; 30 fps when idle.
+    const busy = running || music || t - lastMove < 1.5 || burst > 0.02 || Math.abs(sqV) > 0.02 || blinkT >= 0 || hopT >= 0 ||
+      Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - targetY()) > 0.01;
     if (!busy && acc < 1 / 30) return;
     const dt = Math.min(acc, 0.05); acc = 0; t += dt;
-    const k = 1 - Math.exp(-dt * 4);
-    run = lerp(run, running ? 1 : 0, k);
-    ly = lerp(ly, layout[0], k); ls = lerp(ls, layout[1], k * 0.9); lr = lerp(lr, layout[2], k);
-    shown = lerp(shown, progress, 1 - Math.exp(-dt * 8));
-    burst *= Math.exp(-dt * 2.2); spin *= Math.exp(-dt * 1.6);
-    if (spin < 0.05) spinAngle = lerp(spinAngle, Math.round(spinAngle / (Math.PI * 2)) * Math.PI * 2, k);
-    accent.lerp(accentTarget, k * 0.6); hot.lerp(hotTarget, k * 0.6);
-    rx = lerp(rx, py * 0.28, k); ry = lerp(ry, px * 0.4, k);
+    const k = 1 - Math.exp(-dt * 4), m = reduce ? 0.3 : 1;
 
-    const m = reduce ? 0.25 : 1, breathe = Math.sin(t * (running ? 2.2 : 1.1));
-    // Gentle sway keeps the face toward you; a finished session adds one happy spin and a hop.
-    spinAngle += dt * spin * m;
-    fruit.rotation.y = Math.sin(t * (0.5 + run * 0.4)) * 0.38 * m + spinAngle + ry * 0.4;
-    fruit.rotation.z = Math.sin(t * 0.7) * 0.04 * m;
-    beat = music ? Math.abs(Math.sin(t * Math.PI * 1.45)) : beat * 0.9; // ~87 bpm head-nod while lofi plays
-    hop *= Math.exp(-dt * 3);
-    fruit.position.y = Math.sin(t * 1.1) * 0.05 * m + beat * 0.04 * m + Math.sin(Math.min(hop, 1) * Math.PI) * 0.25;
-    phones.scale.setScalar(1 + beat * 0.02);
-    fruit.scale.set(1 + breathe * 0.012 * m + beat * 0.015, 1 + breathe * 0.012 * m - beat * 0.02 + burst * 0.06, 1);
-    rig.position.y = ly; rig.scale.setScalar(ls);
-    rig.rotation.set(rx, ry, 0);
-    rimMat.uniforms.uPow.value = 0.8 + run * 0.5 + burst * 1.2;
-    aura.material.opacity = 0.2 + run * 0.12 + breathe * 0.04 * m + burst * 0.5;
-    aura.scale.setScalar(4.2 + run * 0.4 + burst * 2);
-    aura2.material.opacity = 0.06 + run * 0.06;
+    run = lerp(run, running ? 1 : 0, k);
+    ly = lerp(ly, targetY(), k); ls = lerp(ls, layout[1], k * 0.9); lr = lerp(lr, layout[2], k);
+    shown = lerp(shown, progress, 1 - Math.exp(-dt * 8));
+    burst *= Math.exp(-dt * 2.2);
+    accent.lerp(accentTarget, k * 0.6); hot.lerp(hotTarget, k * 0.6);
+
+    rig.position.y = ly + Math.sin(t * 1.2) * 0.03 * m;
+    rig.scale.setScalar(ls);
+
+    // What to look at: the cursor, measured from where the avatar sits on screen.
+    // After a few quiet seconds it looks around on its own (down at the timer while focusing).
+    proj.set(0, ly, 0).project(camera);
+    let tx, ty;
+    if (t - lastMove < 4) { tx = px - proj.x; ty = -py - proj.y; }
+    else if (running) { tx = Math.sin(t * 0.3) * 0.25; ty = -0.55 + Math.sin(t * 0.5) * 0.08; }
+    else { tx = Math.sin(t * 0.37) * 0.6 + Math.sin(t * 0.13) * 0.3; ty = Math.sin(t * 0.29) * 0.3; }
+    const kl = 1 - Math.exp(-dt * 7);
+    lookX = lerp(lookX, clamp(tx, -1.4, 1.4), kl);
+    lookY = lerp(lookY, clamp(ty, -1.4, 1.4), kl);
+    lookD = lerp(lookD, Math.min(1, Math.hypot(tx, ty)), kl);
+
+    // Head turns toward the target; music adds a gentle nod
+    const nod = music ? Math.sin(t * Math.PI * 1.45) * 0.06 * m : 0;
+    const yaw = clamp(lookX, -1, 1) * 0.6 * m;
+    head.rotation.y = yaw;
+    head.rotation.x = clamp(-lookY, -1, 1) * 0.42 * m + nod;
+    head.rotation.z = -clamp(lookX, -1, 1) * 0.08 * m + Math.sin(t * 0.8) * 0.03 * m;
+
+    // Eyes slide across the face toward the target, and cross slightly when the cursor comes close
+    const ex = clamp(lookX, -1, 1) * 0.16, ey = clamp(lookY, -1, 1) * 0.12;
+    const converge = (1 - lookD) * 0.05;
+    for (const e of eyes) onFace(e.g, e.side * (0.25 - converge) + ex, 0.06 + ey);
+
+    // Blinks on a random rhythm, sometimes twice
+    if (blinkT < 0 && t > blinkAt) blinkT = 0;
+    let lid = 1;
+    if (blinkT >= 0) {
+      blinkT += dt; const d = 0.16;
+      lid = 1 - Math.sin(Math.min(blinkT / d, 1) * Math.PI) * 0.92;
+      if (blinkT > d) {
+        blinkT = -1;
+        if (doubleBlink) { doubleBlink = false; blinkAt = t + 2 + Math.random() * 4; }
+        else { doubleBlink = Math.random() < 0.22; blinkAt = t + (doubleBlink ? 0.1 : 2 + Math.random() * 4); }
+      }
+    }
+    const happy = t < happyUntil;
+    for (const e of eyes) {
+      e.capsule.visible = e.shine.visible = !happy;
+      e.happy.visible = happy;
+      e.capsule.scale.y = lid; e.shine.visible = !happy && lid > 0.5;
+    }
+
+    // Squash and stretch: a spring kicked by cursor speed, clicks, hops and the beat
+    const speed = Math.hypot(px - prevPx, py - prevPy) / Math.max(dt, 1e-3); prevPx = px; prevPy = py;
+    sqV += clamp(speed, 0, 6) * 0.004 * m;
+    if (music) sqV += Math.max(0, Math.sin(t * Math.PI * 2.9)) * 0.02 * m;
+    sqV += (-120 * sq - 9 * sqV) * dt; sq += sqV * dt;
+    const breathe = Math.sin(t * (running ? 2 : 1.1)) * 0.012 * m;
+    squish.scale.set(1 + sq * 0.6 + breathe, 1 - sq + breathe, 1 + sq * 0.6 + breathe);
+    squish.position.y = -sq * 0.4;
+
+    // A hop (session start) and a hop with a happy spin (session end)
+    if (hopT >= 0) { hopT += dt; if (hopT > 0.7) hopT = -1; }
+    head.position.y = hopT >= 0 ? Math.sin((hopT / 0.7) * Math.PI) * 0.35 : 0;
+    spinAngle += dt * spin; spin *= Math.exp(-dt * 2);
+    if (spin < 0.1) spinAngle = lerp(spinAngle, Math.round(spinAngle / (Math.PI * 2)) * Math.PI * 2, Math.min(1, k * 2));
+    squish.rotation.y = spinAngle;
+
+    // Leaf: secondary motion trailing head turns and squishes
+    const yawV = (yaw - prevYaw) / Math.max(dt, 1e-3); prevYaw = yaw;
+    leafV += (-60 * leafA - 5 * leafV - yawV * 4 - sqV * 3) * dt; leafA += leafV * dt;
+    leafPivot.rotation.z = clamp(leafA, -0.6, 0.6) * m + Math.sin(t * 1.7) * 0.05 * m;
+
+    aura.material.opacity = 0.16 + run * 0.1 + burst * 0.4;
     ringUniforms.uP.value = shown; ringUniforms.uOn.value = lr;
     const ang = Math.PI / 2 - shown * Math.PI * 2;
-    head.position.set(Math.cos(ang) * 1.5, Math.sin(ang) * 1.5, 0.01);
-    head.material.opacity = lr * (0.75 + 0.25 * Math.sin(t * 4));
-    head.material.color.copy(hot).lerp(white, 0.55);
+    comet.position.set(Math.cos(ang) * 1.5, Math.sin(ang) * 1.5, 0.01);
+    comet.material.opacity = lr * (0.75 + 0.25 * Math.sin(t * 4));
+    comet.material.color.copy(hot).lerp(white, 0.55);
+    halo.rotation.set(clamp(py, -1, 1) * 0.08 * m, clamp(px, -1, 1) * 0.12 * m, 0);
     pMat.uniforms.uTime.value = t * (1 + run * 1.2) * m;
     pMat.uniforms.uBurst.value = burst;
     pMat.uniforms.uOpacity.value = 0.4 + run * 0.35;
-    rim.color.copy(accent).lerp(hot, 0.5);
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(frame);
@@ -248,14 +288,17 @@ export function createScene(THREE, canvas) {
     else { last = performance.now(); acc = 0; renderer.setAnimationLoop(frame); }
   });
 
+  const kick = (v) => { sqV += v; };
   return {
     setProgress(p) { progress = Math.min(1, Math.max(0, p)); },
     setRunning(r) { running = r; },
-    setPhase(i) { const c = PHASE[i] || PHASE[0]; accentTarget.set(c[0]); hotTarget.set(c[1]); },
+    setPhase(i) { const col = PHASE[i] || PHASE[0]; accentTarget.set(col[0]); hotTarget.set(col[1]); kick(1.2); },
     setLayout(name) { layout = LAYOUT[name] || LAYOUT.timer; },
-    pointer(x, y) { px = x; py = y; },
-    burst() { burst = 1; spin = 9; hop = 1; },
-    setMusic(on) { music = on; },
-    hop() { hop = 1; }
+    setAnchor(clientY) { anchorClientY = clientY; },
+    pointer(x, y) { px = x; py = y; lastMove = t; },
+    burst() { burst = 1; spin = 14; hopT = 0; happyUntil = t + 1.6; kick(2.5); },
+    setMusic(on) { music = on; if (on) { happyUntil = t + 1; kick(1.5); } },
+    hop() { hopT = 0; kick(2); },
+    react() { happyUntil = t + 0.9; kick(3); }
   };
 }
