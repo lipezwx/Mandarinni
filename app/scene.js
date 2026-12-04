@@ -75,9 +75,9 @@ export function createScene(THREE, canvas) {
 
   // Painted highlight and a few pores, like the icon
   const cream = 0xf2e8da, flat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o });
-  const onSurface = (m, x, y, scale) => {
+  const onSurface = (m, x, y, scale, lift = 1.002) => {
     const n = new THREE.Vector3(x, y / 0.86, 0); n.z = Math.sqrt(Math.max(0, 1 - n.x * n.x - n.y * n.y));
-    m.position.set(n.x * 1.002, n.y * 0.86 * 1.002, n.z * 1.002);
+    m.position.set(n.x * lift, n.y * 0.86 * lift, n.z * lift);
     m.lookAt(m.position.clone().multiplyScalar(2)); m.scale.set(...scale); fruit.add(m); return m;
   };
   const disc = new THREE.CircleGeometry(1, 24);
@@ -90,12 +90,12 @@ export function createScene(THREE, canvas) {
   const face = new THREE.Group(); fruit.add(face);
   const inkFlat = new THREE.MeshBasicMaterial({ color: 0x1e1512 });
   for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(arc, inkFlat); eye.position.set(sx * 0.28, -0.02, 0.972); face.add(eye);
-    const blush = onSurface(new THREE.Mesh(disc, flat(0xff8f86, 0.55)), sx * 0.36, -0.15, [0.075, 0.045, 1]);
+    face.add(onSurface(new THREE.Mesh(arc, inkFlat), sx * 0.27, -0.26, [1, 1, 1], 1.006));
+    const blush = onSurface(new THREE.Mesh(disc, flat(0xff8f86, 0.55)), sx * 0.36, -0.42, [0.075, 0.045, 1]);
     face.add(blush);
   }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 16, Math.PI), inkFlat);
-  smile.rotation.z = Math.PI; smile.position.set(0, -0.1, 0.995); face.add(smile);
+  const smile = onSurface(new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 6, 16, Math.PI), inkFlat), 0, -0.36, [1, 1, 1], 1.006);
+  smile.rotateZ(Math.PI); face.add(smile);
 
   // Stem and a chunky toon leaf
   const green = toon(0x79c25a);
