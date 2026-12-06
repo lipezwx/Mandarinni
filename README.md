@@ -6,7 +6,7 @@
 
 A pomodoro timer with a living 3D mascot (Three.js): a squishy clay-orange mandarin with black capsule eyes and a leaf on top, in the spirit of Grok Bot avatars. It sits big in the middle of the screen and follows your cursor with its head and eyes. Like Mario's face on the Mario 64 title screen, you can grab it and stretch it, and it wobbles back like jelly. It blinks, squishes, smiles when you click, hops when a session starts, spins when one ends and nods along to the lofi radio. All of it sits on a plain dark backdrop with one soft warm field behind it and no glow effects; orange is kept for the mascot and the main buttons. It comes in two versions that share one UI (`app/`) but have different features.
 
-**[Open the web app](https://lipezwx.github.io/Mandarinni/)** · or run the desktop app (below)
+**[Open the web app](https://mandarinni.vercel.app/)** · or run the desktop app (below)
 
 ## Screenshots
 

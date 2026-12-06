@@ -136,7 +136,7 @@ app.whenReady().then(async () => {
   // YouTube refuses embeds without a web referrer (file:// has none), so give its requests one.
   session.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: ['*://*.youtube.com/*', '*://*.youtube-nocookie.com/*', '*://*.googlevideo.com/*', '*://*.ytimg.com/*'] },
-    (d, cb) => { d.requestHeaders.Referer = 'https://lipezwx.github.io/Mandarinni/'; cb({ requestHeaders: d.requestHeaders }); });
+    (d, cb) => { d.requestHeaders.Referer = 'https://mandarinni.vercel.app/'; cb({ requestHeaders: d.requestHeaders }); });
   core = await loadCore();
   core.configure(...data.durations);
   createWindow();
