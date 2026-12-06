@@ -41,7 +41,7 @@ The welcome screen writes "hello" by hand, then olá, hola, bonjour, ciao and ha
 The mascot is one matte clay material with vertex-colour shading, two tiny eye meshes and a spring-driven leaf; glows are sprites instead of post-processing bloom. It caps the pixel ratio, drops to 30 fps while the timer is paused, and stops rendering when the window is hidden. The drifting background is two gradients moved with `transform` only.
 
 ## Web
-Live at **https://lipezwx.github.io/Mandarinni/** (deployed by `.github/workflows/pages.yml`).
+Deployed on **Vercel**, connected to this repository: every push to `main` goes to production and every other branch or pull request gets its own preview link. `vercel.json` serves `app/`, `web/` and `assets/` as a static site with no install or build step, and `.vercelignore` keeps the desktop app and its C++ core out of the upload.
 Locally: `npm run web` and open http://localhost:5173/web/
 
 Keys: `Space` start/pause · `R` reset · `S` skip · `1 2 3` phase · `L` lofi radio · `A` background sound · `F` fullscreen

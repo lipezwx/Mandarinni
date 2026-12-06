@@ -1,0 +1,8 @@
+# Vercel serves only the web app (app/, web/, assets/). The desktop app and its C++ core stay out.
+desktop/
+binding.gyp
+build/
+dist/
+docs/
+node_modules/
+.github/
