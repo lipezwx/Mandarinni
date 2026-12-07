@@ -90,7 +90,7 @@ export function createScene(THREE, canvas) {
   let grabbing = false, deformed = false;
   const SIGMA2 = 0.32;
   const weight = (x, y, z) => { const dx = x - grabLocal.x, dy = y - grabLocal.y, dz = z - grabLocal.z; return Math.exp(-(dx * dx + dy * dy + dz * dz) / SIGMA2); };
-  function toNdc(cx, cy) { const r = canvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); }
+  function toNdc(cx, cy) { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) { ndc.set(0, 0); return; } ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); }
   function hitBody(cx, cy) { toNdc(cx, cy); ray.setFromCamera(ndc, camera); return ray.intersectObject(body, false)[0]; }
   function applyDeform() {
     const a = pos.array, len = pull.length();
@@ -281,7 +281,25 @@ export function createScene(THREE, canvas) {
     pMat.uniforms.uTime.value = t * (1 + run * 1.2) * m;
     pMat.uniforms.uBurst.value = burst;
     pMat.uniforms.uOpacity.value = 0.4 + run * 0.35;
+    heal();
     renderer.render(scene, camera);
+  }
+  // Safety net: if any motion value ever turns invalid (NaN or Infinity), reset it instead of letting the
+  // mascot vanish. Also caps the stretch so a runaway spring can never fling vertices off screen.
+  const ok = (...v) => v.every(Number.isFinite);
+  let warned = 0;
+  const report = (what) => { if (warned++ < 5) console.warn('Mandarinni: reset mascot ' + what); };
+  function heal() {
+    if (!ok(pull.x, pull.y, pull.z, pullV.x, pullV.y, pullV.z) || pull.length() > 3) {
+      report('stretch'); pull.set(0, 0, 0); pullV.set(0, 0, 0); pullTarget.set(0, 0, 0); grabbing = false;
+      pos.array.set(base); pos.needsUpdate = true; geo.computeVertexNormals(); deformed = false;
+    }
+    if (!ok(sq, sqV) || Math.abs(sq) > 0.6) { report('squash'); sq = 0; sqV = 0; squish.scale.set(1, 1, 1); squish.position.y = 0; }
+    if (!ok(leafA, leafV)) { report('leaf'); leafA = 0; leafV = 0; leafPivot.rotation.z = 0; }
+    if (!ok(spinAngle, spin)) { report('spin'); spinAngle = 0; spin = 0; squish.rotation.y = 0; }
+    if (!ok(lookX, lookY, lookD, px, py)) { report('gaze'); lookX = lookY = 0; lookD = 1; px = py = 0; head.rotation.set(0, 0, 0); }
+    if (!ok(head.position.y)) { report('hop'); hopT = -1; head.position.y = 0; }
+    if (!ok(ly, ls)) { report('layout'); ly = targetY(); ls = layout[1]; }
   }
   renderer.setAnimationLoop(frame);
   document.addEventListener('visibilitychange', () => {
@@ -295,7 +313,7 @@ export function createScene(THREE, canvas) {
     setRunning(r) { running = r; },
     setPhase(i) { const col = PHASE[i] || PHASE[0]; accentTarget.set(col[0]); hotTarget.set(col[1]); kick(1.2); },
     setLayout(name) { layout = LAYOUT[name] || LAYOUT.timer; },
-    pointer(x, y) { px = x; py = y; lastMove = t; },
+    pointer(x, y) { if (!Number.isFinite(x) || !Number.isFinite(y)) return; px = x; py = y; lastMove = t; },
     burst() { burst = 1; spin = 14; hopT = 0; happyUntil = t + 1.6; kick(2.5); },
     setMusic(on) { music = on; if (on) { happyUntil = t + 1; kick(1.5); } },
     hop() { hopT = 0; kick(2); },
@@ -313,6 +331,7 @@ export function createScene(THREE, canvas) {
       toNdc(cx, cy); ray.setFromCamera(ndc, camera);
       if (!ray.ray.intersectPlane(dragPlane, hitW)) return;
       body.worldToLocal(tmp.copy(hitW)); tmp.sub(grabLocal);
+      if (!Number.isFinite(tmp.x + tmp.y + tmp.z)) return;
       if (tmp.length() > 1.2) tmp.setLength(1.2 + (tmp.length() - 1.2) * 0.15); // rubbery resistance past a point
       pullTarget.copy(tmp);
     },
