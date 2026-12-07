@@ -176,7 +176,7 @@ input{font:300 26px var(--sans);color:var(--cream);background:rgba(255,255,255,.
 .lofi-btn .eq{position:absolute;right:4px;bottom:4px;display:none;gap:1px;align-items:flex-end;height:7px}
 .lofi-btn .eq i{width:2px;background:var(--accent);border-radius:1px;animation:eq .9s ease-in-out infinite}
 .lofi-btn .eq i:nth-child(2){animation-delay:-.3s}.lofi-btn .eq i:nth-child(3){animation-delay:-.6s}
-body.lofi .lofi-btn .eq{display:flex}
+
 body.lofi-loading .lofi-btn .eq i{animation-play-state:paused;height:2px}
 @keyframes eq{0%,100%{height:2px}50%{height:7px}}
 .lofi-card{position:absolute;left:14px;bottom:44px;z-index:5;width:212px;padding:8px;border-radius:20px;display:flex;flex-direction:column;gap:8px;
@@ -230,7 +230,7 @@ body.lofi #welcome{padding-bottom:calc(9vh + 24px)}
 .pill.on{color:#1a0d00;background:var(--citrus)}
 .pill.on .eq i{background:#1a0d00}
 .lofi-btn .eq{position:static;display:none}
-body.lofi .lofi-btn .eq{display:inline-flex}
+.lofi-btn.on .eq{display:inline-flex}
 /* Vinyl that spins while the radio plays */
 .vinyl{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-2px;
   background:radial-gradient(circle,var(--accent) 0 18%,#111 19% 30%,#2a2826 31% 40%,#111 41% 60%,#2a2826 61% 70%,#111 71%);animation:spin 1.8s linear infinite;animation-play-state:paused}

@@ -20,3 +20,6 @@ body.mini #root{border-radius:50%;-webkit-app-region:drag}
 body.mini .lofi-card,body.mini .credits{opacity:0!important;pointer-events:none!important}
 body.mini .time{font-size:52px}
 body.mini .stage{padding-bottom:16px}
+/* Narrow window: music buttons show icons only (names are in their tooltips) */
+body.desktop .lofi-btn .lbl{display:none}
+body.desktop .pill{padding:0 10px;margin-right:2px}

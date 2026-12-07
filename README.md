@@ -11,7 +11,7 @@ A pomodoro timer with a living 3D mascot (Three.js): a squishy clay-orange manda
 ## Screenshots
 
 <p align="center"><img src="docs/screenshots/web-timer.jpg" alt="Web app timer: huge countdown over the rotating mandarin, progress halo, session intention field" width="100%"></p>
-<p align="center"><sub>Web app with the lofi radio on: a random 24/7 YouTube live station plays in the corner while its credits scroll along the bottom.</sub></p>
+<p align="center"><sub>Web app with VGM on: a random chill video game music mix from sloppyboy plays in the corner while its credits scroll along the bottom.</sub></p>
 
 <p align="center"><img src="docs/screenshots/web-settings.jpg" alt="Your rhythm panel: presets, steppers for each phase and a bar previewing one full cycle" width="100%"></p>
 <p align="center"><sub>Your rhythm: pick a preset or step each phase, and see one full cycle laid out before you save.</sub></p>
@@ -28,11 +28,11 @@ A pomodoro timer with a living 3D mascot (Three.js): a squishy clay-orange manda
 |---|---|---|
 | Timer core | JavaScript (`app/core.js`) | C++ N-API addon on a monotonic clock (`desktop/native/timer.cc`), JS fallback |
 | Install | Open the page, or install it as a PWA (works offline) | Electron app for Windows, macOS and Linux |
-| Both | Lofi radio (`L`): a random 24/7 lofi live stream from YouTube with scrolling credits, Shuffle and Stop | Same, plus a tray menu item and `Ctrl/Cmd+Alt+L` from any app |
+| Both | Music: **Lofi** (`L`) plays a random 24/7 lofi live stream; **VGM** (`V`) plays chill video game music mixes from [sloppyboy](https://www.youtube.com/@sloppyboyradio), starting at a random video and shuffling. Scrolling credits, Shuffle and Stop | Same, plus tray menu items and `Ctrl/Cmd+Alt+L` / `Ctrl/Cmd+Alt+V` from any app |
 | Only here | Background sound in settings (rain, brown noise, warm hum, generated live, also used when YouTube is unreachable), a written intention per session with a log and day streak, fullscreen focus, a Copy link button in settings that carries your durations (`?f=50&s=10&l=20`), completion chime | Tray icon with a live countdown and menu, mini orb mode, keep on top (switch in settings), global shortcuts from any app, launch at login, settings and a 7-day chart saved to disk |
 
-## Lofi radio
-Stations are 24/7 live streams by [Lofi Girl](https://www.youtube.com/@LofiGirl) and [Chillhop Music](https://www.youtube.com/@ChillhopMusic), played through the official YouTube embed. The music belongs to its artists and labels; the scrolling credits show the live title and channel. If a stream is offline, Mandarinni switches to another one. The station list is at the top of `app/lofi.js`.
+## Music
+VGM plays the uploads playlist of [sloppyboy](https://www.youtube.com/@sloppyboyradio) (chill video game music mixes) on shuffle, starting at a random video, so new uploads are picked up automatically. Lofi stations are 24/7 live streams by [Lofi Girl](https://www.youtube.com/@LofiGirl) and [Chillhop Music](https://www.youtube.com/@ChillhopMusic), played through the official YouTube embed. The music belongs to its artists and labels; the scrolling credits show the live title and channel. If a stream is offline, Mandarinni switches to another one. The station list is at the top of `app/lofi.js`.
 
 ## Type and icon
 The welcome screen writes "hello" by hand, then olá, hola, bonjour, ciao and hallo, in Sacramento. Labels use Caveat, a casual hand, and the digits and buttons stay in Outfit so the timer is easy to read. All three are self-hosted under the SIL Open Font License in `assets/fonts/`. The app icon, a cartoon mandarin wearing headphones under a crescent moon, is drawn in code on an iOS-style squircle.
@@ -44,7 +44,7 @@ The mascot is one matte clay material with vertex-colour shading, two tiny eye m
 Deployed on **Vercel**, connected to this repository: every push to `main` goes to production and every other branch or pull request gets its own preview link. `vercel.json` serves `app/`, `web/` and `assets/` as a static site with no install or build step, and `.vercelignore` keeps the desktop app and its C++ core out of the upload.
 Locally: `npm run web` and open http://localhost:5173/web/
 
-Keys: `Space` start/pause · `R` reset · `S` skip · `1 2 3` phase · `L` lofi radio · `A` background sound · `F` fullscreen
+Keys: `Space` start/pause · `R` reset · `S` skip · `1 2 3` phase · `L` lofi radio · `V` VGM · `A` background sound · `F` fullscreen
 
 ## Desktop
 ```
@@ -54,7 +54,7 @@ npm run dist    # installer for your OS in dist/
 ```
 The C++ build needs a C++17 toolchain (Visual Studio Build Tools / Xcode CLT / build-essential) and Python for node-gyp.
 
-Global shortcuts: `Ctrl/Cmd+Alt+Space` start/pause · `Ctrl/Cmd+Alt+M` mini orb · `Ctrl/Cmd+Alt+K` skip · `Ctrl/Cmd+Alt+L` lofi radio. Double-click the orb to expand it.
+Global shortcuts: `Ctrl/Cmd+Alt+Space` start/pause · `Ctrl/Cmd+Alt+M` mini orb · `Ctrl/Cmd+Alt+K` skip · `Ctrl/Cmd+Alt+L` lofi radio · `Ctrl/Cmd+Alt+V` VGM. Double-click the orb to expand it.
 
 ## Layout
 ```

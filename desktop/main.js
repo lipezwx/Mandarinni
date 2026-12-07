@@ -74,7 +74,9 @@ function buildMenu(running) {
     { label: 'Short break', click: () => core.setPhase(1) },
     { label: 'Long break', click: () => core.setPhase(2) },
     { type: 'separator' },
-    { label: 'Lofi radio', type: 'checkbox', checked: lofiOn, click: () => win.webContents.send('command', 'lofi') },
+    { label: 'Lofi radio', click: () => win.webContents.send('command', 'lofi') },
+    { label: 'VGM mix (sloppyboy)', click: () => win.webContents.send('command', 'vgm') },
+    ...(lofiOn ? [{ label: 'Stop music', click: () => win.webContents.send('command', 'stop') }] : []),
     { label: 'Mini mode', type: 'checkbox', checked: mini, click: () => setMini(!mini) },
     { label: 'Show Mandarinni', click: show },
     { label: 'Quit', click: () => app.quit() }
@@ -145,6 +147,7 @@ app.whenReady().then(async () => {
   globalShortcut.register('CommandOrControl+Alt+M', () => setMini(!mini));
   globalShortcut.register('CommandOrControl+Alt+K', () => core.skip());
   globalShortcut.register('CommandOrControl+Alt+L', () => win && win.webContents.send('command', 'lofi'));
+  globalShortcut.register('CommandOrControl+Alt+V', () => win && win.webContents.send('command', 'vgm'));
 });
 app.on('second-instance', show);
 app.on('will-quit', () => globalShortcut.unregisterAll());
