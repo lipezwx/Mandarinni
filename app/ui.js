@@ -135,18 +135,21 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   }
   $('#begin').onclick = () => begin();
   $('#toggle').onclick = toggle;
-  $('#reset').onclick = () => core.cmd('reset');
-  $('#skip').onclick = () => core.cmd('skip');
-  $$('.phases button').forEach((b) => (b.onclick = () => core.cmd('setPhase', +b.dataset.phase)));
+  // Commands also tell the mascot, so it reacts to every action
+  const act = (name, ...a) => { sc('action', name); core.cmd(name, ...a); };
+  $('#reset').onclick = () => act('reset');
+  $('#skip').onclick = () => act('skip');
+  $$('.phases button').forEach((b) => (b.onclick = () => { sc('action', 'phase'); core.cmd('setPhase', +b.dataset.phase); }));
   function toggle() { core.cmd(st && st.running ? 'pause' : 'start'); }
 
   addEventListener('keydown', (e) => {
+    sc('key', !!e.target.closest('input, textarea')); // typing makes it look down at what you write
     if (e.target.closest('input, textarea')) return;
     if (!started) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); begin(); } return; }
     if (document.body.classList.contains('sheet-open')) { if (e.code === 'Escape') closeSettings(); return; }
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
-    else if (e.code === 'KeyR') core.cmd('reset');
-    else if (e.code === 'KeyS') core.cmd('skip');
+    else if (e.code === 'KeyR') act('reset');
+    else if (e.code === 'KeyS') act('skip');
     else if (/^Digit[123]$/.test(e.code)) core.cmd('setPhase', +e.code.slice(-1) - 1);
     else if (e.code === 'Escape') closeSettings();
     emit('key', e);
@@ -165,11 +168,12 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   addEventListener('pointermove', (e) => {
     if (held) { sc('drag', e.clientX, e.clientY); return; }
     const now = performance.now();
-    if (now - overAt > 80 && e.pointerType === 'mouse') { overAt = now; document.body.classList.toggle('grabbable', !isControl(e.target) && !!sc('isOver', e.clientX, e.clientY)); }
+    if (now - overAt > 80 && e.pointerType === 'mouse') { overAt = now; const over = !!sc('isOver', e.clientX, e.clientY); document.body.classList.toggle('grabbable', over && !isControl(e.target)); }
   });
   const letGo = () => { if (!held) return; held = false; document.body.classList.remove('grabbing'); sc('release'); };
   addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo); addEventListener('blur', letGo);
   addEventListener('pointermove', (e) => sc('pointer', (e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
+  addEventListener('wheel', (e) => sc('wheel', e.deltaY), { passive: true });
   addEventListener('resize', placeSlider);
 
   function placeSlider() {
@@ -194,6 +198,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     vals = cfg.durations.slice(0, 3).map(Number);
     renderDur();
     emit('settings-open', cfg);
+    sc('action', 'settings');
     sheet.classList.add('open'); document.body.classList.add('sheet-open'); sheet.setAttribute('aria-hidden', 'false');
     setTimeout(() => $('#save-settings').focus({ preventScroll: true }), 300);
   }
@@ -215,6 +220,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     emit('settings-save', cfg);
     await saveConfig(cfg);
     closeSettings();
+    sc('action', 'saved');
   };
 
   core.onTick((s) => {

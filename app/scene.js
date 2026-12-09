@@ -1,11 +1,32 @@
-// Mandarinni's mascot: a soft, squishy clay-orange blob with black capsule eyes and a leaf on top,
-// in the spirit of Grok Bot avatars. It turns its head and eyes toward the cursor, blinks, squishes,
-// and reacts to clicks, sessions and music. Like Mario's face on the Mario 64 title screen, you can grab
-// it and stretch it; it wobbles back like jelly when you let go. Around it: a thin progress ring and dust.
+// Mandarinni's mascot: the app icon brought to life. A toon-shaded mandarin with an ink outline and a
+// 1930s rubber-hose cartoon face (arched eyes, notched bean pupils resting on puffed cheeks, a hooked
+// nose, a wide smile with flicked corners). The face is painted live on a canvas and wrapped onto the
+// front of the body, so it can blink, look around and change expression on every thing you do:
+// hover, click, grab and stretch (Mario 64 style), shake the cursor, scroll, type, start, pause, skip,
+// reset, finish a session, turn the music on, or leave it alone long enough to doze off.
 // THREE is injected so web (CDN) and desktop (node_modules) can load it from different places.
 //
-// Performance: one matte material for the body, tiny eye meshes, no post-processing, pixel ratio capped,
-// antialias only on low-DPI screens, 30 fps while nothing is happening, nothing drawn while hidden.
+// Performance: toon material, one face texture redrawn only when the expression changes, no
+// post-processing, pixel ratio capped, 30 fps while nothing is happening, nothing drawn while hidden.
+
+// ---------- The face, in the same coordinates as scripts/make-icons.py (a 1184 x 1120 drawing box)
+const INK = '#1a0c06';
+const FACE = {
+  pupilL: 'M268,330 C265,270 340,255 390,295 C450,345 495,420 505,500 C510,545 505,575 520,590 C535,605 565,615 562,628 C555,640 530,615 500,605 C460,592 420,598 385,612 C355,625 340,650 325,648 C310,645 345,610 352,580 C360,545 345,500 340,475 C335,455 360,440 378,432 C390,425 380,412 355,408 C320,400 300,395 290,380 C275,360 268,345 268,330 Z',
+  pupilR: 'M715,300 C712,245 790,228 845,268 C905,315 945,390 955,470 C960,510 958,540 972,560 C985,575 1015,585 1010,597 C1003,608 985,585 955,575 C915,562 870,565 835,578 C805,590 790,620 776,615 C765,610 795,585 800,560 C808,520 796,470 795,445 C795,420 815,405 828,398 C838,390 828,380 805,378 C770,374 745,362 732,345 C720,328 715,315 715,300 Z',
+  archL: 'M172,326 C160,240 200,150 275,143 C352,136 422,196 468,276',
+  archR: 'M624,298 C610,228 642,112 712,108 C782,104 862,152 914,242',
+  nose: 'M654,612 C702,598 746,616 749,660 C751,700 712,722 642,726',
+  flickL: 'M330,802 Q368,798 388,786 Q392,756 406,736',
+  flickR: 'M958,752 Q926,748 904,772 Q896,742 872,720',
+  closedL: 'M325,640 Q440,570 562,628', closedR: 'M776,612 Q890,548 1010,597',
+  happyL: 'M330,610 Q445,455 556,605', happyR: 'M780,590 Q892,440 1004,585',
+  strainL: 'M350,455 L490,530 L350,605', strainR: 'M990,435 L850,510 L990,585'
+};
+const FACE_C = [588, 520], FACE_W = 855;
+// Where each pupil pivots: [centre x, cheek line y]
+const EYE_L = [415, 610], EYE_R = [870, 590];
+
 export function createScene(THREE, canvas) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dpr = Math.min(devicePixelRatio || 1, 1.75);
@@ -29,57 +50,144 @@ export function createScene(THREE, canvas) {
   const head = new THREE.Group(); rig.add(head);      // turns toward the cursor
   const squish = new THREE.Group(); head.add(squish); // squash and stretch
 
-  // ---------- Body: clay blob, lighter on top and warmer underneath (vertex colours act as soft clay AO)
+  // ---------- Toon shading: a few flat bands, like the icon's cel look
+  const bands = new Uint8Array([120, 185, 235, 255]);
+  const toonRamp = new THREE.DataTexture(bands, bands.length, 1, THREE.RedFormat);
+  toonRamp.magFilter = toonRamp.minFilter = THREE.NearestFilter; toonRamp.needsUpdate = true;
+  const inkMat = new THREE.MeshBasicMaterial({ color: 0x1a0c06, side: THREE.BackSide });
+  // Ink outline: the same shape drawn slightly bigger, back faces only (an "inverted hull")
+  const outline = (mesh, s) => { const o = new THREE.Mesh(mesh.geometry, inkMat); o.scale.setScalar(s); mesh.add(o); return o; };
+
+  // ---------- Body: warm peel, lighter on top and deeper underneath
   const geo = new THREE.SphereGeometry(1, 64, 48);
   const pos = geo.attributes.position, v = new THREE.Vector3();
   const cols = new Float32Array(pos.count * 3);
-  const top = new THREE.Color(0xffa44a), mid = new THREE.Color(0xff8424), bottom = new THREE.Color(0xd9540c), c = new THREE.Color();
+  const top = new THREE.Color(0xffb560), mid = new THREE.Color(0xf98a2c), bottom = new THREE.Color(0xd4561a), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const y = v.y;
     v.y *= 0.9; v.x *= 1.02; v.z *= 0.96;
     pos.setXYZ(i, v.x, v.y, v.z);
-    if (y > 0) c.copy(mid).lerp(top, y * 0.9); else c.copy(mid).lerp(bottom, Math.min(1, -y * 1.1));
+    if (y > 0) c.copy(mid).lerp(top, y * 0.8); else c.copy(mid).lerp(bottom, Math.min(1, -y * 1.1));
     cols.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  const base = Float32Array.from(pos.array); // rest shape, for grab-and-stretch
-  const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, emissive: 0x2a0e00, emissiveIntensity: 0.6 }));
+  const base = Float32Array.from(pos.array); // rest shape, for grab-and-stretch and for placing the face
+  geo.setAttribute('aRest', new THREE.BufferAttribute(base, 3));
+  const body = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp, emissive: 0x3a1400, emissiveIntensity: 0.35, toneMapped: false }));
   squish.add(body);
+  outline(body, 1.045);
 
-  // ---------- Eyes: black capsules sitting on the face, each with a small shine
-  const eyeGeo = new THREE.CapsuleGeometry(0.085, 0.16, 6, 16);
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 0.22, metalness: 0 });
-  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const happyGeo = new THREE.TorusGeometry(0.085, 0.03, 8, 20, Math.PI);
-  const eyes = [-1, 1].map((side) => {
-    const g = new THREE.Group();
-    const capsule = new THREE.Mesh(eyeGeo, eyeMat); capsule.scale.z = 0.5;
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), shineMat); shine.position.set(-0.03, 0.08, 0.05);
-    const happy = new THREE.Mesh(happyGeo, eyeMat); happy.visible = false; happy.position.y = -0.02;
-    g.add(capsule, shine, happy); squish.add(g);
-    return { g, capsule, shine, happy, side };
-  });
-  // Put an object on the blob's surface at face coordinates (x, y), facing outward
-  const n = new THREE.Vector3();
-  function onFace(obj, x, y, lift = 1.005) {
-    n.set(x / 1.02, y / 0.9, 0); n.z = Math.sqrt(Math.max(0.02, 1 - n.x * n.x - n.y * n.y));
-    obj.position.set(n.x * 1.02 * lift, n.y * 0.9 * lift, n.z * 0.96 * lift);
-    obj.lookAt(obj.position.x * 3, obj.position.y * 3, obj.position.z * 3);
+  // ---------- Face: a canvas painted like the icon, wrapped onto the front of the body.
+  // It shares the body's geometry, so it stretches when you grab the mandarin. Each vertex is placed on
+  // the canvas by its rest position seen from the front, so the face looks exactly like the icon head-on.
+  const FS = 1.05;   // rest units covered by half the canvas
+  const FHALF = 0.7; // half the face's width, in rest units
+  const faceCanvas = document.createElement('canvas'); faceCanvas.width = faceCanvas.height = 1024;
+  const fx = faceCanvas.getContext('2d');
+  const faceTex = new THREE.CanvasTexture(faceCanvas);
+  faceTex.colorSpace = THREE.SRGBColorSpace; faceTex.anisotropy = 4;
+  const facePaths = Object.fromEntries(Object.entries(FACE).map(([k, d]) => [k, new Path2D(d)]));
+  const faceMesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    uniforms: { uFace: { value: faceTex } },
+    vertexShader: `attribute vec3 aRest; varying vec2 vUv; varying float vFront;
+      void main(){ vUv = aRest.xy / ${(2 * FS).toFixed(3)} + .5; vFront = aRest.z;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform sampler2D uFace; varying vec2 vUv; varying float vFront;
+      void main(){ if (vFront < .05) discard; vec4 c = texture2D(uFace, vUv);
+        gl_FragColor = vec4(c.rgb, c.a * smoothstep(.05, .2, vFront));
+        #include <colorspace_fragment>
+      }`
+  }));
+  faceMesh.renderOrder = 1;
+  squish.add(faceMesh);
+
+  // Expression state, eased every frame and painted when it changes
+  const F = { gx: 0, gy: 0, lid: 1, pupil: 1, arch: 0, open: 0, wide: 0, blush: 0.35, eyes: 'open', mouth: 'smile', spin: 0 };
+  let faceKey = '';
+  function paintFace() {
+    const key = [F.eyes, F.mouth, F.gx, F.gy, F.lid, F.pupil, F.arch, F.open, F.wide, F.blush, F.eyes === 'dizzy' ? F.spin : 0]
+      .map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join('|');
+    if (key === faceKey) return;
+    faceKey = key;
+    const W = faceCanvas.width, px = W / (2 * FS);
+    fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, W, W);
+    fx.translate(W / 2, W / 2);
+    // shine on the peel (upper left), like the icon
+    fx.strokeStyle = fx.fillStyle = 'rgba(255,228,182,.8)'; fx.lineCap = 'round';
+    fx.lineWidth = 0.065 * px;
+    fx.beginPath(); fx.arc(0, 0, 0.8 * px, Math.PI * 1.13, Math.PI * 1.3); fx.stroke();
+    fx.beginPath(); fx.arc(Math.cos(Math.PI * 1.05) * 0.8 * px, Math.sin(Math.PI * 1.05) * 0.8 * px, 0.032 * px, 0, 7); fx.fill();
+    // face, scaled so it is 2 * FHALF rest units wide
+    const k = (2 * FHALF * px) / FACE_W;
+    fx.translate(0, 0.02 * px); fx.scale(k, k); fx.translate(-FACE_C[0], -FACE_C[1]);
+    // cheeks
+    for (const [x, y] of [[360, 700], [940, 680]]) {
+      const g = fx.createRadialGradient(x, y, 0, x, y, 150);
+      g.addColorStop(0, `rgba(255,70,80,${(F.blush * 0.55).toFixed(3)})`); g.addColorStop(1, 'rgba(255,70,80,0)');
+      fx.fillStyle = g; fx.fillRect(x - 150, y - 150, 300, 300);
+    }
+    fx.fillStyle = fx.strokeStyle = INK; fx.lineWidth = 26; fx.lineCap = fx.lineJoin = 'round';
+    // arches
+    fx.save(); fx.translate(0, F.arch); fx.stroke(facePaths.archL); fx.stroke(facePaths.archR); fx.restore();
+    // eyes
+    const ox = F.gx * 34, oy = -F.gy * 26;
+    if (F.eyes === 'open' && F.lid > 0.12) {
+      for (const [p, [cx, by]] of [[facePaths.pupilL, EYE_L], [facePaths.pupilR, EYE_R]]) {
+        fx.save(); fx.translate(cx + ox, by + oy * F.lid); fx.scale(F.pupil, F.lid * F.pupil); fx.translate(-cx, -by); fx.fill(p); fx.restore();
+      }
+    } else if (F.eyes === 'dizzy') {
+      for (const [cx, cy] of [[410, 470], [865, 450]]) {
+        fx.save(); fx.translate(cx, cy); fx.rotate(F.spin); fx.lineWidth = 20; fx.beginPath();
+        for (let a = 0; a < Math.PI * 5; a += 0.2) { const r = a * 9; a ? fx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : fx.moveTo(0, 0); }
+        fx.stroke(); fx.restore();
+      }
+    } else {
+      const pair = F.eyes === 'happy' ? ['happyL', 'happyR'] : F.eyes === 'strain' ? ['strainL', 'strainR'] : ['closedL', 'closedR'];
+      fx.save(); fx.lineWidth = 30; fx.stroke(facePaths[pair[0]]); fx.stroke(facePaths[pair[1]]); fx.restore();
+    }
+    // nose
+    fx.stroke(facePaths.nose);
+    // mouth
+    if (F.mouth === 'o') {
+      fx.beginPath(); fx.ellipse(646, 850, 46 + F.open * 26, 56 + F.open * 40, 0, 0, 7); fx.fill();
+    } else if (F.mouth === 'flat') {
+      fx.beginPath(); fx.moveTo(548, 858); fx.quadraticCurveTo(646, 874, 744, 852); fx.stroke();
+    } else {
+      // the icon's smile; "open" turns it into a laughing mouth with a tongue, "wide" stretches it
+      fx.save(); fx.translate(646, 800); fx.scale(1 + F.wide * 0.12, 1 + F.wide * 0.08); fx.translate(-646, -800);
+      if (F.open > 0.04) {
+        const d = F.open;
+        const m = new Path2D(`M388,786 C424,${868 + d * 70} 522,${928 + d * 80} 640,${931 + d * 80} C760,${934 + d * 80} 858,${878 + d * 70} 904,772 Q646,${812 - d * 10} 388,786 Z`);
+        fx.fill(m);
+        fx.save(); fx.clip(m); fx.fillStyle = '#ff6b6b'; fx.beginPath(); fx.ellipse(646, 935 + d * 80, 150, 70 + d * 40, 0, 0, 7); fx.fill(); fx.restore();
+        fx.stroke(m);
+      } else {
+        fx.beginPath(); fx.moveTo(388, 786); fx.bezierCurveTo(424, 868, 522, 928, 640, 931); fx.bezierCurveTo(760, 934, 858, 878, 904, 772); fx.stroke();
+      }
+      fx.stroke(facePaths.flickL); fx.stroke(facePaths.flickR);
+      fx.restore();
+    }
+    faceTex.needsUpdate = true;
   }
 
-  // ---------- Leaf on top: short stem and a glossy leaf that wobbles behind head movement
+  // ---------- Stem and leaf on top, inked like the icon; the leaf wobbles behind head movement
   const leafRoot = new THREE.Group(); leafRoot.position.set(0, 0.86, 0); squish.add(leafRoot);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0x4f6b22, roughness: 0.6 }));
-  stem.position.y = 0.06; leafRoot.add(stem);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.18, 12), new THREE.MeshToonMaterial({ color: 0x7a4524, gradientMap: toonRamp, toneMapped: false }));
+  stem.position.y = 0.07; leafRoot.add(stem); outline(stem, 1.35);
   const shape = new THREE.Shape();
-  shape.moveTo(0, 0); shape.quadraticCurveTo(0.22, 0.2, 0.62, 0.02); shape.quadraticCurveTo(0.26, -0.16, 0, 0);
-  const leafGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 18 });
-  leafGeo.translate(0, 0, -0.0125);
-  const leafPivot = new THREE.Group(); leafPivot.position.y = 0.12; leafRoot.add(leafPivot);
-  const leaf = new THREE.Mesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x5fbd45, roughness: 0.42, emissive: 0x0d2a06, emissiveIntensity: 0.5 }));
-  leaf.rotation.set(-0.35, 0.5, 0.55); leafPivot.add(leaf);
+  shape.moveTo(0, 0); shape.bezierCurveTo(0.12, 0.2, 0.42, 0.22, 0.62, 0.1); shape.bezierCurveTo(0.45, -0.08, 0.18, -0.1, 0, 0);
+  const leafGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 18 });
+  leafGeo.computeBoundingBox();
+  const lc = leafGeo.boundingBox.getCenter(new THREE.Vector3());
+  leafGeo.translate(-lc.x, -lc.y, -lc.z); // centred, so its outline scales evenly
+  const leafPivot = new THREE.Group(); leafPivot.position.y = 0.14; leafRoot.add(leafPivot);
+  const leafHolder = new THREE.Group(); leafHolder.rotation.set(-0.35, 0.5, 0.45); leafPivot.add(leafHolder);
+  const leaf = new THREE.Mesh(leafGeo, new THREE.MeshToonMaterial({ color: 0x66c45a, gradientMap: toonRamp, emissive: 0x0d2a06, emissiveIntensity: 0.4, toneMapped: false }));
+  leaf.position.copy(lc); leafHolder.add(leaf);
+  const leafInk = outline(leaf, 1); leafInk.scale.set(1.08, 1.2, 2.2);
 
   // ---------- Grab and stretch (Mario 64 title screen style)
   // One pull vector, applied to the vertices around the grab point with a soft falloff. While held it
@@ -168,6 +276,9 @@ export function createScene(THREE, canvas) {
   let leafA = 0, leafV = 0; // leaf wobble spring
   let prevYaw = 0, prevPx = 0, prevPy = 0;
   let blinkAt = 2, blinkT = -1, doubleBlink = false, happyUntil = 0, spin = 0, spinAngle = 0, hopT = -1;
+  // Reactions: each is "until" a time on the scene clock
+  let surpriseUntil = 0, dizzyUntil = 0, ohUntil = 0, sideUntil = 0, sideDir = 1, rollUntil = 0, rollDir = 0;
+  let typingUntil = 0, curiousUntil = 0, lastInput = 0, hovered = false, maxPull = 0, shake = 0, lastVx = 0;
   let t = 0, last = performance.now(), acc = 0;
   const proj = new THREE.Vector3();
 
@@ -186,7 +297,7 @@ export function createScene(THREE, canvas) {
   function frame(now) {
     acc += Math.min((now - last) / 1000, 0.1); last = now;
     // Full rate while something moves; 30 fps when idle.
-    const busy = grabbing || deformed || running || music || t - lastMove < 1.5 || burst > 0.02 || Math.abs(sqV) > 0.02 || blinkT >= 0 || hopT >= 0 ||
+    const busy = grabbing || deformed || hovered || t < dizzyUntil || t < happyUntil || t < surpriseUntil || running || music || t - lastMove < 1.5 || burst > 0.02 || Math.abs(sqV) > 0.02 || blinkT >= 0 || hopT >= 0 ||
       Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - targetY()) > 0.01;
     if (!busy && acc < 1 / 30) return;
     const dt = Math.min(acc, 0.05); acc = 0; t += dt;
@@ -206,7 +317,12 @@ export function createScene(THREE, canvas) {
     // After a few quiet seconds it looks around on its own (down at the timer while focusing).
     proj.set(0, ly, 0).project(camera);
     let tx, ty;
-    if (t - lastMove < 4) { tx = px - proj.x; ty = -py - proj.y; }
+    const idle = t - lastInput;
+    if (t < sideUntil) { tx = sideDir * 1.2; ty = 0.1; }
+    else if (t < rollUntil) { tx = Math.sin((rollUntil - t) * 9) * 0.25; ty = rollDir; }
+    else if (t < typingUntil) { tx = Math.sin(t * 2) * 0.15; ty = -0.9; }
+    else if (t < curiousUntil) { tx = 0.9; ty = 0.25; }
+    else if (t - lastMove < 4) { tx = px - proj.x; ty = -py - proj.y; }
     else if (running) { tx = Math.sin(t * 0.3) * 0.25; ty = -0.55 + Math.sin(t * 0.5) * 0.08; }
     else { tx = Math.sin(t * 0.37) * 0.6 + Math.sin(t * 0.13) * 0.3; ty = Math.sin(t * 0.29) * 0.3; }
     const kl = 1 - Math.exp(-dt * 7);
@@ -219,31 +335,53 @@ export function createScene(THREE, canvas) {
     const yaw = clamp(lookX, -1, 1) * 0.6 * m;
     head.rotation.y = yaw;
     head.rotation.x = clamp(-lookY, -1, 1) * 0.42 * m + nod;
-    head.rotation.z = -clamp(lookX, -1, 1) * 0.08 * m + Math.sin(t * 0.8) * 0.03 * m;
+    head.rotation.z = -clamp(lookX, -1, 1) * 0.08 * m + Math.sin(t * 0.8) * 0.03 * m + (t < curiousUntil ? 0.18 : 0);
 
-    // Eyes slide across the face toward the target, and cross slightly when the cursor comes close
-    const ex = clamp(lookX, -1, 1) * 0.16, ey = clamp(lookY, -1, 1) * 0.12;
-    const converge = (1 - lookD) * 0.05;
-    for (const e of eyes) { onFace(e.g, e.side * (0.25 - converge) + ex, 0.06 + ey); ride(e.g); }
+    // Shaking the cursor back and forth makes it dizzy
+    const vx = (px - prevPx) / Math.max(dt, 1e-3);
+    if (Math.abs(vx) > 1.5 && Math.sign(vx) !== Math.sign(lastVx)) { shake += 1; lastVx = vx; }
+    shake *= Math.exp(-dt * 1.2);
+    if (shake > 5 && !grabbing) { shake = 0; dizzyUntil = t + 1.8; kick(2); }
 
     // Blinks on a random rhythm, sometimes twice
     if (blinkT < 0 && t > blinkAt) blinkT = 0;
-    let lid = 1;
+    let blink = 1;
     if (blinkT >= 0) {
       blinkT += dt; const d = 0.16;
-      lid = 1 - Math.sin(Math.min(blinkT / d, 1) * Math.PI) * 0.92;
+      blink = 1 - Math.sin(Math.min(blinkT / d, 1) * Math.PI);
       if (blinkT > d) {
         blinkT = -1;
         if (doubleBlink) { doubleBlink = false; blinkAt = t + 2 + Math.random() * 4; }
         else { doubleBlink = Math.random() < 0.22; blinkAt = t + (doubleBlink ? 0.1 : 2 + Math.random() * 4); }
       }
     }
-    const happy = t < happyUntil || grabbing;
-    for (const e of eyes) {
-      e.capsule.visible = e.shine.visible = !happy;
-      e.happy.visible = happy;
-      e.capsule.scale.y = lid; e.shine.visible = !happy && lid > 0.5;
-    }
+
+    // Pick the expression for this moment (first match wins), then ease toward it
+    const stretch = pull.length();
+    if (grabbing) maxPull = Math.max(maxPull, stretch);
+    const asleep = idle > 45 && !running && !music && !grabbing;
+    const sleepy = idle > 18 && !running && !grabbing;
+    let eyesM = 'open', mouthM = 'smile', lidT = 1, pupilT = 1, archT = 0, openT = 0, wideT = 0, blushT = 0.35;
+    if (t < dizzyUntil) { eyesM = 'dizzy'; mouthM = 'o'; openT = 0.2; archT = -10; }
+    else if (grabbing && stretch > 0.55) { eyesM = 'strain'; mouthM = 'smile'; openT = 0.5; blushT = 0.8; archT = 12; }
+    else if (grabbing) { mouthM = 'o'; pupilT = 0.78; archT = -28; openT = 0.3; blushT = 0.5; }
+    else if (t < surpriseUntil) { mouthM = 'o'; pupilT = 0.8; archT = -34; openT = 0.5; }
+    else if (t < happyUntil) { eyesM = 'happy'; openT = 0.75; wideT = 0.6; blushT = 0.75; archT = -8; }
+    else if (asleep) { eyesM = 'closed'; mouthM = 'o'; openT = 0.05 + Math.max(0, Math.sin(t * 1.3)) * 0.25; archT = 10; blushT = 0.25; }
+    else if (sleepy) { lidT = 0.42; wideT = -0.3; archT = 12; }
+    else if (t < ohUntil) { mouthM = 'o'; archT = -18; }
+    else if (hovered) { pupilT = 1.12; openT = 0.35; wideT = 0.4; blushT = 0.7; archT = -10; }
+    else if (music) { eyesM = Math.sin(t * Math.PI * 0.725) > 0.55 ? 'happy' : 'open'; wideT = 0.3; openT = 0.15; blushT = 0.5; }
+    else if (running) { archT = 8; wideT = -0.1; }
+    else if (progress > 0.001 && progress < 0.999) { mouthM = 'flat'; archT = 4; } // paused mid-session: "hm"
+    F.eyes = eyesM; F.mouth = mouthM;
+    const kf = 1 - Math.exp(-dt * 12);
+    F.lid = lerp(F.lid, lidT, kf); F.pupil = lerp(F.pupil, pupilT, kf); F.arch = lerp(F.arch, archT, kf);
+    F.open = lerp(F.open, openT, kf); F.wide = lerp(F.wide, wideT, kf); F.blush = lerp(F.blush, blushT, kf * 0.5);
+    F.gx = lerp(F.gx, clamp(lookX, -1, 1), kl); F.gy = lerp(F.gy, clamp(lookY, -1, 1), kl);
+    F.spin += dt * 9;
+    const lidNow = F.lid * blink;
+    const keep = F.lid; F.lid = lidNow; paintFace(); F.lid = keep;
 
     // Squash and stretch: a spring kicked by cursor speed, clicks, hops and the beat
     const speed = Math.hypot(px - prevPx, py - prevPy) / Math.max(dt, 1e-3); prevPx = px; prevPy = py;
@@ -308,23 +446,50 @@ export function createScene(THREE, canvas) {
   });
 
   const kick = (v) => { sqV += v; };
+  // Any input wakes it; waking from a doze is a little startling
+  function note() {
+    if (t - lastInput > 45 && !running && !music) { surpriseUntil = t + 0.7; kick(2.2); blinkAt = t + 0.75; }
+    lastInput = t;
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { happyUntil = t + 1.2; kick(1.5); note(); } });
+  document.documentElement.addEventListener('pointerleave', () => { hovered = false; lastMove = t - 4; });
   return {
     setProgress(p) { progress = Math.min(1, Math.max(0, p)); },
-    setRunning(r) { running = r; },
-    setPhase(i) { const col = PHASE[i] || PHASE[0]; accentTarget.set(col[0]); hotTarget.set(col[1]); kick(1.2); },
+    setRunning(r) {
+      if (r === running) return;
+      if (!r && progress > 0.001 && progress < 0.999) ohUntil = t + 0.8; // paused: "oh"
+      running = r;
+    },
+    setPhase(i) { const col = PHASE[i] || PHASE[0]; accentTarget.set(col[0]); hotTarget.set(col[1]); kick(1.2); blinkAt = t; },
     setLayout(name) { layout = LAYOUT[name] || LAYOUT.timer; },
-    pointer(x, y) { if (!Number.isFinite(x) || !Number.isFinite(y)) return; px = x; py = y; lastMove = t; },
+    pointer(x, y) { if (!Number.isFinite(x) || !Number.isFinite(y)) return; px = x; py = y; lastMove = t; note(); },
     burst() { burst = 1; spin = 14; hopT = 0; happyUntil = t + 1.6; kick(2.5); },
-    setMusic(on) { music = on; if (on) { happyUntil = t + 1; kick(1.5); } },
+    setMusic(on) { music = on; if (on) { happyUntil = t + 1; kick(1.5); } else { ohUntil = t + 0.7; } note(); },
     hop() { hopT = 0; kick(2); },
-    react() { happyUntil = t + 0.9; kick(3); },
+    react() { happyUntil = t + 0.9; kick(3); note(); },
+    // Small things the user does: a key press, a scroll, or a named action from the UI
+    key(typing) { note(); kick(0.6); if (typing) typingUntil = t + 1.4; else if (blinkT < 0) blinkAt = t; },
+    wheel(dy) { note(); rollDir = dy > 0 ? -1 : 1; rollUntil = t + 0.7; kick(0.5); },
+    action(name) {
+      note();
+      if (name === 'reset') { surpriseUntil = t + 0.5; blinkAt = t + 0.55; doubleBlink = true; kick(1.8); }
+      else if (name === 'skip') { sideDir = Math.random() < 0.5 ? -1 : 1; sideUntil = t + 0.7; spin = 7; kick(1.4); }
+      else if (name === 'settings') { curiousUntil = t + 1.6; kick(0.8); }
+      else if (name === 'saved') { happyUntil = t + 0.9; kick(1.5); }
+      else if (name === 'phase') { blinkAt = t; kick(1); }
+    },
     // Grab API, driven by pointer events from the UI. Returns true when the avatar was hit.
-    isOver(cx, cy) { return !!hitBody(cx, cy); },
+    isOver(cx, cy) {
+      const over = !!hitBody(cx, cy);
+      if (over && !hovered) { blinkAt = t; kick(1); } // notices you: a quick blink and a wiggle
+      hovered = over; return over;
+    },
     grab(cx, cy) {
       const hit = hitBody(cx, cy); if (!hit) return false;
+      note();
       grabLocal.copy(body.worldToLocal(hit.point.clone()));
       camera.getWorldDirection(camDir); dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hit.point);
-      grabbing = true; pullTarget.set(0, 0, 0); return true;
+      grabbing = true; maxPull = 0; pullTarget.set(0, 0, 0); return true;
     },
     drag(cx, cy) {
       if (!grabbing) return;
@@ -335,6 +500,10 @@ export function createScene(THREE, canvas) {
       if (tmp.length() > 1.2) tmp.setLength(1.2 + (tmp.length() - 1.2) * 0.15); // rubbery resistance past a point
       pullTarget.copy(tmp);
     },
-    release() { if (!grabbing) return; grabbing = false; pullTarget.set(0, 0, 0); kick(1.5); blinkAt = t + 0.25; }
+    release() {
+      if (!grabbing) return; grabbing = false; pullTarget.set(0, 0, 0); kick(1.5);
+      if (maxPull > 0.8) dizzyUntil = t + 1.4; // flung hard: sees stars
+      else happyUntil = t + 0.8;               // a gentle tug: giggles
+    }
   };
 }
