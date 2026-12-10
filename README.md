@@ -2,7 +2,7 @@
 
 <p align="center"><img src="assets/icon-512.png" width="112" alt="Mandarinni app icon"></p>
 
-<p align="center"><img src="docs/screenshots/web-welcome.jpg" alt="Mandarinni welcome screen: a 3D mandarin above a giant Mandarinni wordmark" width="100%"></p>
+<p align="center"><img src="docs/screenshots/web-welcome.jpg" alt="Mandarinni welcome screen: the 3D mandarin smiles above a handwritten hello" width="100%"></p>
 
 A pomodoro timer with a living 3D mascot (Three.js): the app icon as a real 3D figure, like a glossy vinyl toy: a mandarin with a dimpled peel and a sculpted 1930s rubber-hose cartoon face (raised glossy pupils with a cartoon catchlight, brows and a smile made of tapered ink tubes, a hooked nose). Its motion follows classic animation rules: the eyes lead and the head follows with a little overshoot, the eyes make small jumps and tiny fixation movements like real eyes, it blinks on big changes of attention, blinks close into a lid line, hops crouch before they jump and squash on landing, and the leaf trails behind. Its face is expressive: the brows tilt (worried or cross), the smile bends all the way into a frown, a big smile pushes the cheeks up into the eyes, and the pupils widen when it is curious. It sits as big as the screen allows without covering the timer, turns well past three-quarter views, and reacts to what you do: it follows your cursor, leans back and goes cross-eyed when you come close, blushes when you hover, closes its eyes happily when you pet it with slow strokes, laughs when you boop its face, blushes when you poke a cheek, says "ow" when you flick the leaf, gets grumpy if you poke it too often, gasps when you grab it, squeezes its eyes shut when you stretch it (like Mario's face on the Mario 64 title screen), and sees spirals if you fling it or shake the cursor. It rolls its eyes when you scroll, nods along while you type, hops when a session starts, keeps you calm company while you focus, gets excited in the last minute, relaxes on breaks, says "oh" when you pause and waits with a "hm", glances away when you skip, startles on reset, tilts its head at the settings, spins and laughs when a session ends, bobs along to the music, and yawns and dozes off if you leave it alone. All of it sits on a plain dark backdrop with one soft warm field behind it; orange is kept for the mascot and the main buttons, and text meets WCAG AA contrast (most of it AAA). It comes in two versions that share one UI (`app/`) but have different features.
 
@@ -10,8 +10,8 @@ A pomodoro timer with a living 3D mascot (Three.js): the app icon as a real 3D f
 
 ## Screenshots
 
-<p align="center"><img src="docs/screenshots/web-timer.jpg" alt="Web app timer: huge countdown over the rotating mandarin, progress halo, session intention field" width="100%"></p>
-<p align="center"><sub>Web app with VGM on: a random chill video game music mix from sloppyboy plays in the corner while its credits scroll along the bottom.</sub></p>
+<p align="center"><img src="docs/screenshots/web-timer.jpg" alt="Web app timer: the 3D mandarin above the countdown, a progress ring around it, and the intention for the session" width="100%"></p>
+<p align="center"><sub>Focusing: the mandarin keeps you calm company while the ring fills, with your intention for the session at the bottom. Turn on Lofi or VGM (chill video game music mixes from sloppyboy) from the top bar.</sub></p>
 
 <p align="center"><img src="docs/screenshots/web-settings.jpg" alt="Your rhythm panel: presets, steppers for each phase and a bar previewing one full cycle" width="100%"></p>
 <p align="center"><sub>Your rhythm: pick a preset or step each phase, and see one full cycle laid out before you save.</sub></p>
@@ -63,3 +63,6 @@ web/       web entry, PWA manifest, service worker, web-only features
 desktop/   Electron main/preload/renderer, desktop-only features, C++ core
 assets/    icons
 ```
+
+## License
+MIT, see [LICENSE](LICENSE). The fonts in `assets/fonts/` are under the SIL Open Font License.
