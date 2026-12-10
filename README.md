@@ -24,6 +24,8 @@ Most timers sit in a tab and get ignored. Mandarinni gives yours a face: a small
 
 It's the app icon as a glossy 3D figure, with a 1930s cartoon face. It reacts to almost everything you do:
 
+<p align="center"><img src="docs/demo.gif" alt="The mandarin follows the cursor, laughs when booped, gets grumpy when poked, stretches, sees spirals and hops when a session starts" width="400"></p>
+
 | You | The mandarin |
 |---|---|
 | Move the cursor | Follows it with its eyes first, then its head |
