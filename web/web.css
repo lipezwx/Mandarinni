@@ -1,7 +1,7 @@
 /* Web-only pieces: intention field, session log, toasts, larger-screen layout */
 #extras{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;pointer-events:none}
 .intent{pointer-events:auto;display:flex;align-items:center;gap:4px;width:min(420px,calc(100vw - 32px));margin:0 auto;border-radius:999px;padding:4px 4px 4px 18px;
-  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);opacity:.8;transition:opacity .3s}
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);opacity:.94;transition:opacity .3s}
 .intent:focus-within{opacity:1}
 .intent input{font:500 23px var(--serif);background:none;border:0;padding:6px 0;border-radius:0}
 .intent input::placeholder{color:var(--dim)}

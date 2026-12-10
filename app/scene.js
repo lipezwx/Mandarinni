@@ -6,9 +6,12 @@
 //
 // Motion is built on springs: the eyes lead and the head follows with a little overshoot, blinks snap
 // shut and ease open, hops crouch before they jump and squash when they land, and the leaf trails behind.
-// It reacts to everything you do: hover, click, grab and stretch (Mario 64 style), fling, shake the
-// cursor, scroll, type, start, pause, skip, reset, open settings, finish a session, play music, or leave
-// it alone long enough to doze off.
+// It reacts to everything you do: hover, pet it with slow cursor strokes, boop it (poke the leaf, a
+// cheek or the face; poke too often and it gets grumpy), grab and stretch it (Mario 64 style), fling it,
+// shake the cursor, come close, scroll, type, start, pause, skip, reset, open settings, finish a session,
+// play music, take a break, or leave it alone long enough to yawn and doze off. In the last minute of a
+// focus session it gets excited. Its brows tilt, its smile can bend all the way into a frown, and its
+// eyes close into a lid line when it blinks.
 // THREE is injected so web (CDN) and desktop (node_modules) can load it from different places.
 //
 // Performance: the stretch runs on the GPU (vertex shader, with exact normals), the face is plain meshes
@@ -27,7 +30,6 @@ const FACE = {
   flickR: 'M958,752 Q926,748 904,772 Q896,742 872,720',
   mouth: 'M388,786 C424,938 522,1008 640,1011 C760,1014 858,948 904,772 Q646,802 388,786 Z',
   tongue: 'M520,975 Q540,905 646,900 Q752,905 772,975 C730,1000 690,1006 646,1006 C600,1006 560,1000 520,975 Z',
-  flat: 'M548,858 Q646,874 744,852',
   closedL: 'M325,640 Q440,570 562,628', closedR: 'M776,612 Q890,548 1010,597',
   happyL: 'M330,610 Q445,455 556,605', happyR: 'M780,590 Q892,440 1004,585',
   strainL: 'M350,455 L490,530 L350,605', strainR: 'M990,435 L850,510 L990,585'
@@ -154,6 +156,9 @@ export function createScene(THREE, canvas) {
   const bodyM = { value: new THREE.Matrix4() }, bodyInv = { value: new THREE.Matrix4() };
   const TOY_VERT = `
     uniform vec3 uPull; uniform vec3 uGrab; uniform float uSig; uniform mat4 uBody, uBodyInv;
+    #ifdef CONFORM
+      attribute float aH;
+    #endif
     varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol;
     void main() {
       vec3 p = position, n = normal;
@@ -167,6 +172,11 @@ export function createScene(THREE, canvas) {
         // face parts, stem and leaf: move with the stretched body (same falloff, in the body's space)
         vCol = vec3(1.);
         vec4 bp = uBodyInv * modelMatrix * vec4(p, 1.);
+        #ifdef CONFORM
+          // Face parts: put each point back on the fruit's surface at its own height. Scaling a pupil or
+          // tilting a brow in a flat frame would otherwise sink part of it into the curved body.
+          bp.xyz = bp.xyz * inversesqrt(dot(bp.xyz * bp.xyz, vec3(${(1 / (EA * EA)).toFixed(5)}, ${(1 / (EB * EB)).toFixed(5)}, ${(1 / (EC * EC)).toFixed(5)}))) + normalize(bp.xyz) * aH;
+        #endif
         vec3 dP = bp.xyz - uGrab; bp.xyz += uPull * exp(-dot(dP, dP) / uSig);
         vec4 mv = viewMatrix * (uBody * bp);
       #endif
@@ -174,7 +184,7 @@ export function createScene(THREE, canvas) {
       gl_Position = projectionMatrix * mv;
     }`;
   const TOY_FRAG = `
-    uniform sampler2D uMatcap; uniform vec3 uColor; uniform vec3 uRim; uniform float uSpec, uAmb, uDiff, uEdge, uOpacity;
+    uniform sampler2D uMatcap; uniform vec3 uColor; uniform vec3 uRim; uniform float uSpec, uAmb, uDiff, uEdge, uOpacity, uGlint;
     #ifdef BODY
       uniform sampler2D uPores; uniform vec2 uRep;
     #endif
@@ -191,19 +201,20 @@ export function createScene(THREE, canvas) {
       vec3 base = uColor * vCol;
       vec3 c = base * (uAmb + m.r * uDiff) * mix(1., pore, .25) + uSpec * m.g * pore * pore + uRim * m.b;
       c *= 1. - uEdge * pow(1. - max(0., dot(n, v)), 3.);
+      c += uGlint * smoothstep(.9988, .9996, dot(n, normalize(vec3(-.36, .5, 1.)))); // a small, crisp cartoon catchlight
       gl_FragColor = vec4(c, uOpacity);
       #include <colorspace_fragment>
     }`;
-  function toy({ color = 0xffffff, spec = 0.6, rim = 0.5, amb = 0.38, diff = 0.8, edge = 0.25, body: isBody = false } = {}) {
+  function toy({ color = 0xffffff, spec = 0.6, rim = 0.5, amb = 0.38, diff = 0.8, edge = 0.25, glint = 0, conform = false, body: isBody = false } = {}) {
     const u = {
       uBody: bodyM, uBodyInv: bodyInv, uMatcap: { value: matcap }, uColor: { value: new THREE.Color(color) }, uSpec: { value: spec }, uRim: { value: new THREE.Color(0xff8a3c).multiplyScalar(rim) },
-      uAmb: { value: amb }, uDiff: { value: diff }, uEdge: { value: edge }, uOpacity: { value: 1 }
+      uAmb: { value: amb }, uDiff: { value: diff }, uEdge: { value: edge }, uOpacity: { value: 1 }, uGlint: { value: glint }
     };
     if (isBody) Object.assign(u, deform, { uPores: { value: poreTex }, uRep: { value: new THREE.Vector2(7, 3.5) } });
     else Object.assign(u, { uPull: deform.uPull, uGrab: deform.uGrab, uSig: deform.uSig });
-    return new THREE.ShaderMaterial({ uniforms: u, vertexColors: isBody, defines: isBody ? { BODY: '' } : {}, vertexShader: TOY_VERT, fragmentShader: TOY_FRAG });
+    return new THREE.ShaderMaterial({ uniforms: u, vertexColors: isBody, defines: isBody ? { BODY: '' } : conform ? { CONFORM: '' } : {}, vertexShader: TOY_VERT, fragmentShader: TOY_FRAG });
   }
-  const bodyMat = toy({ body: true, spec: 0.4, rim: 0.55, amb: 0.42, diff: 0.75, edge: 0.4 });
+  const bodyMat = toy({ body: true, spec: 0.3, rim: 0.8, amb: 0.42, diff: 0.78, edge: 0.42, glint: 0.15 });
   const body = new THREE.Mesh(geo, bodyMat);
   squish.add(body);
 
@@ -214,6 +225,8 @@ export function createScene(THREE, canvas) {
     const nx = x / EA, ny = y / EB, nz = Math.sqrt(Math.max(1e-4, 1 - nx * nx - ny * ny));
     out.set(x, y, EC * nz); nOut.set(x / (EA * EA), y / (EB * EB), out.z / (EC * EC)).normalize();
   }
+  // Height of a point above the body, measured along the ray from the centre (matches the shader)
+  const radialH = (P) => P.length() * (1 - 1 / Math.sqrt((P.x / EA) ** 2 + (P.y / EB) ** 2 + (P.z / EC) ** 2));
   function frameAt(x, y, p, q) {
     surf(x, y, p, tN); tX.crossVectors(UP, tN).normalize(); tY.crossVectors(tN, tX);
     q.setFromRotationMatrix(tM.makeBasis(tX, tY, tN));
@@ -299,13 +312,14 @@ export function createScene(THREE, canvas) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
     const bk = baker(ax, ay), p = g.attributes.position, s = V3(), n = V3();
-    const isTop = new Uint8Array(p.count), topN = new Float32Array(p.count * 3);
+    const isTop = new Uint8Array(p.count), topN = new Float32Array(p.count * 3), hs = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
       const z = p.getZ(i);
       surf(ax + p.getX(i), ay + p.getY(i), s, n);
       if (z > topZ) { isTop[i] = 1; bk.dir(tmpN.copy(n)).toArray(topN, i * 3); }
-      s.addScaledVector(n, z + (o.lift ?? -0.004)); bk.pt(s); p.setXYZ(i, s.x, s.y, s.z);
+      s.addScaledVector(n, z + (o.lift ?? -0.004)); hs[i] = radialH(s); bk.pt(s); p.setXYZ(i, s.x, s.y, s.z);
     }
+    g.setAttribute('aH', new THREE.BufferAttribute(hs, 1));
     smoothNormals(g, 50);
     // the top follows the surface exactly, so its normals do too (no faceting on the glossy face)
     const nn = g.attributes.normal.array;
@@ -313,7 +327,7 @@ export function createScene(THREE, canvas) {
     return { geo: g, ax, ay };
   }
   // A tapered ink stroke: a tube lying on the surface, thick in the middle and round at the ends
-  function stroke(pathOrPts, anchorF, r = 0.019) {
+  function stroke(pathOrPts, anchorF, r = 0.023) {
     const raw = (typeof pathOrPts === 'string' ? samplePath(parsePath(pathOrPts)) : pathOrPts).map((p) => toRest(p[0], p[1]));
     // even spacing along the line
     const L = [0]; for (let i = 1; i < raw.length; i++) L.push(L[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
@@ -354,12 +368,14 @@ export function createScene(THREE, canvas) {
       I.push(s0, j, (j + 1) % R);
       I.push(s1, (M - 1) * R + ((j + 1) % R), (M - 1) * R + j);
     }
-    const bk = baker(ax, ay), pv = V3(), nv = V3();
+    const bk = baker(ax, ay), pv = V3(), nv = V3(), hs = new Float32Array(P.length / 3);
     for (let i = 0; i < P.length; i += 3) {
-      bk.pt(pv.fromArray(P, i)).toArray(P, i);
+      hs[i / 3] = radialH(pv.fromArray(P, i));
+      bk.pt(pv).toArray(P, i);
       bk.dir(nv.fromArray(NO, i)).toArray(NO, i);
     }
     const g = new THREE.BufferGeometry();
+    g.setAttribute('aH', new THREE.BufferAttribute(hs, 1));
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(NO, 3));
     g.setIndex(I);
@@ -367,9 +383,9 @@ export function createScene(THREE, canvas) {
   }
 
   // ---------- Materials, shared across the face
-  const ink = toy({ color: 0x1a0b07, spec: 0.42, rim: 0.25, amb: 0.6, diff: 0.5, edge: 0 });
-  const mouthMat = toy({ color: 0x4a120a, spec: 0.7, rim: 0.1, amb: 0.5, diff: 0.6, edge: 0 });
-  const tongueMat = toy({ color: 0xff6a66, spec: 0.5, rim: 0.15, amb: 0.45, diff: 0.7, edge: 0 });
+  const ink = toy({ color: 0x150804, spec: 0.05, rim: 0.18, amb: 0.55, diff: 0.4, edge: 0, glint: 0.95, conform: true });
+  const mouthMat = toy({ color: 0x4a120a, spec: 0.2, rim: 0.1, amb: 0.5, diff: 0.6, edge: 0, glint: 0.5, conform: true });
+  const tongueMat = toy({ color: 0xff6a66, spec: 0.3, rim: 0.15, amb: 0.45, diff: 0.7, edge: 0, glint: 0.35, conform: true });
   const blushTex = (() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -399,16 +415,15 @@ export function createScene(THREE, canvas) {
     corners: feature([[stroke(FACE.flickL, [646, 790]), ink], [stroke(FACE.flickR, [646, 790]), ink]]),
     open: feature([[blob(FACE.mouth, [646, 792], { depth: 0.004, bevel: 0.008, lift: -0.002 }), mouthMat], [blob(FACE.tongue, [646, 792], { depth: 0.002, bevel: 0.006, lift: 0.006 }), tongueMat]]),
     o: feature([[blob((() => { const s = new THREE.Shape(); s.absellipse(0, 0, 58 * FU, 74 * FU, 0, Math.PI * 2); return s; })(), [646, 850], { depth: 0.01 }), ink]]),
-    flat: feature([[stroke(FACE.flat), ink]]),
-    closedL: feature([[stroke(FACE.closedL, null, 0.022), ink]]), closedR: feature([[stroke(FACE.closedR, null, 0.022), ink]]),
-    happyL: feature([[stroke(FACE.happyL, null, 0.022), ink]]), happyR: feature([[stroke(FACE.happyR, null, 0.022), ink]]),
-    strainL: feature([[stroke(FACE.strainL, null, 0.022), ink]]), strainR: feature([[stroke(FACE.strainR, null, 0.022), ink]]),
+    closedL: feature([[stroke(FACE.closedL, null, 0.027), ink]]), closedR: feature([[stroke(FACE.closedR, null, 0.027), ink]]),
+    happyL: feature([[stroke(FACE.happyL, null, 0.027), ink]]), happyR: feature([[stroke(FACE.happyR, null, 0.027), ink]]),
+    strainL: feature([[stroke(FACE.strainL, null, 0.027), ink]]), strainR: feature([[stroke(FACE.strainR, null, 0.027), ink]]),
     spiralL: null, spiralR: null,
     blushL: null, blushR: null
   };
   const spiralPts = (cx, cy) => { const p = []; for (let a = 0.4; a < Math.PI * 5; a += 0.12) p.push([cx + Math.cos(a) * a * 9, cy + Math.sin(a) * a * 9]); return p; };
-  fx.spiralL = feature([[stroke(spiralPts(410, 470), [410, 470], 0.016), ink]]);
-  fx.spiralR = feature([[stroke(spiralPts(865, 450), [865, 450], 0.016), ink]]);
+  fx.spiralL = feature([[stroke(spiralPts(410, 470), [410, 470], 0.02), ink]]);
+  fx.spiralR = feature([[stroke(spiralPts(865, 450), [865, 450], 0.02), ink]]);
   for (const [k, at] of [['blushL', [360, 700]], ['blushR', [940, 680]]]) {
     const [ax, ay] = toRest(...at), g = new THREE.CircleGeometry(0.15, 28), p = g.attributes.position, bk = baker(ax, ay), s = V3(), n = V3();
     for (let i = 0; i < p.count; i++) { surf(ax + p.getX(i), ay + p.getY(i) * 0.75, s, n); s.addScaledVector(n, 0.004); bk.pt(s); p.setXYZ(i, s.x, s.y, s.z); }
@@ -417,14 +432,14 @@ export function createScene(THREE, canvas) {
   }
   const SETS = {
     eyes: { open: ['pupilL', 'pupilR'], closed: ['closedL', 'closedR'], happy: ['happyL', 'happyR'], strain: ['strainL', 'strainR'], dizzy: ['spiralL', 'spiralR'] },
-    mouth: { smile: ['smile', 'corners'], open: ['open', 'corners'], o: ['o'], flat: ['flat'] }
+    mouth: { smile: ['smile', 'corners'], open: ['open', 'corners'], o: ['o'] }
   };
   const shown = { eyes: '', mouth: '' };
-  function show(kind, mode) {
+  function show(kind, mode, pop = true) {
     if (shown[kind] === mode) return;
     for (const [m, keys] of Object.entries(SETS[kind])) for (const k of keys) {
       const f = fx[k], want = m === mode || (kind === 'mouth' && k === 'corners' && (mode === 'smile' || mode === 'open'));
-      if (want && !f.on) { f.pop.x = 0.45; f.pop.v = 0; } // pops in with a little overshoot
+      if (want && !f.on) { f.pop.x = pop ? 0.45 : 1; f.pop.v = 0; } // pops in with a little overshoot
       f.on = f.obj.visible = want;
     }
     shown[kind] = mode;
@@ -445,7 +460,7 @@ export function createScene(THREE, canvas) {
     leafGeo.computeVertexNormals();
   }
   const leafPivot = new THREE.Group(); leafPivot.position.y = 0.14; leafRoot.add(leafPivot);
-  const leaf = new THREE.Mesh(leafGeo, toy({ color: 0x66c45a, spec: 0.55, rim: 0.35, amb: 0.45, diff: 0.75, edge: 0.15 }));
+  const leaf = new THREE.Mesh(leafGeo, toy({ color: 0x66c45a, spec: 0.45, rim: 0.35, amb: 0.45, diff: 0.75, edge: 0.15, glint: 0.3 }));
   leaf.rotation.set(-0.35, 0.5, 0.45); leafPivot.add(leaf);
   const vein = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.02, 0.01, 0.045), new THREE.Vector3(0.3, 0.1, 0.07), new THREE.Vector3(0.56, 0.1, 0.16)), 16, 0.008, 5), toy({ color: 0x3f8f3a, spec: 0.3, rim: 0.1, edge: 0 }));
   leaf.add(vein);
@@ -471,15 +486,15 @@ export function createScene(THREE, canvas) {
       float head = 0.;
       float edge = ${core ? '1.' : 'pow(1. - abs(vUv.y - .5) * 2., 2.)'};
       vec3 c = mix(uA, uB, a) * (1. + head * 1.6);
-      gl_FragColor = vec4(c, (${core ? '.08' : '0.'} + filled * ${core ? '.85' : '.22'} + head * ${core ? '1.4' : '.6'}) * edge * uOn); }`;
-  for (const [tube, core] of [[0.012, true]]) {
+      gl_FragColor = vec4(c, (${core ? '.2' : '0.'} + filled * ${core ? '1.' : '.22'} + head * ${core ? '1.4' : '.6'}) * edge * uOn); }`;
+  for (const [tube, core] of [[0.017, true]]) {
     const m = new THREE.Mesh(new THREE.TorusGeometry(1.5, tube, core ? 6 : 10, 240), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: ringUniforms, vertexShader: ringVert, fragmentShader: ringFrag(core)
     }));
     m.rotation.z = -Math.PI / 2; m.scale.x = -1; // start at 12 o'clock, run clockwise
     halo.add(m);
   }
-  const comet = new THREE.Mesh(new THREE.CircleGeometry(0.035, 20), new THREE.MeshBasicMaterial({ color: 0xf2e8da, transparent: true }));
+  const comet = new THREE.Mesh(new THREE.CircleGeometry(0.05, 24), new THREE.MeshBasicMaterial({ color: 0xf2e8da, transparent: true }));
   halo.add(comet);
 
   // ---------- Dust: warm-white motes, one in five orange
@@ -511,8 +526,23 @@ export function createScene(THREE, canvas) {
 
   // ---------- State
   // Layouts: [avatar y, avatar scale, ring on]. Big and centred everywhere; the ring circles the avatar.
-  const LAYOUT = { welcome: [0.9, 0.78, 0], timer: [0.32, 0.92, 1], mini: [0.22, 0.95, 1] };
-  const targetY = () => layout[0];
+  // Layouts: [fallback y, largest scale, ring on]. The UI tells the scene the free band (in pixels) between
+  // the controls above and below the mascot; it is then made as big as that band allows, so it never
+  // covers the timer digits or the greeting.
+  const LAYOUT = { welcome: [0.82, 1.15, 0], timer: [0.3, 1.3, 1], mini: [0.2, 1.2, 1] };
+  let band = null;
+  const HALF_FOV = Math.tan((camera.fov * Math.PI) / 360);
+  function fit() {
+    const H = canvas.clientHeight; if (!band || !H) return null;
+    const halfH = camera.position.z * HALF_FOV, halfW = halfH * camera.aspect;
+    const toY = (p) => (0.5 - p / H) * 2 * halfH;
+    const yt = toY(band[0]), yb = toY(band[1]);
+    // the mascot spans from 0.92 below its centre (body) to 1.2 above it (leaf)
+    const sc = Math.max(0.45, Math.min(layout[1], (yt - yb) / 2.12, (halfW * 2 * 0.86) / 2.1));
+    return [yb + 0.92 * sc, sc];
+  }
+  const targetY = () => { const f = fit(); return f ? f[0] : layout[0]; };
+  const targetS = () => { const f = fit(); return f ? f[1] : layout[1]; };
   let layout = LAYOUT.welcome, ly = 0.62, ls = 0.3, lr = 0;
   let progress = 0, shownP = 0, run = 0, running = false, burst = 0, music = false;
   let px = 0, py = 0, lastMove = -10, prevPx = 0, prevPy = 0;
@@ -520,12 +550,15 @@ export function createScene(THREE, canvas) {
   const S = (x = 0) => ({ x, v: 0 });
   const yawS = S(), pitchS = S(), rollS = S(), gxS = S(), gyS = S();
   const lidS = S(1), pupilS = S(1), archS = S(), openS = S(), wideS = S(), sqS = S(), leafS = S();
+  const browS = S(), curveS = S(1), leanS = S(), convS = S();
   let blush = 0.3;
   let blinkAt = 2, blinkT = -1, doubleBlink = false, hopT = -1, spinT = -1, spinDur = 1, spinAngle = 0;
   let sacAt = 0, sacX = 0, sacY = 0;
   // Reactions: each is "until" a time on the scene clock
   let happyUntil = 0, surpriseUntil = 0, dizzyUntil = 0, ohUntil = 0, sideUntil = 0, sideDir = 1, rollUntil = 0, rollDir = 0;
   let typingUntil = 0, curiousUntil = 0, lastInput = 0, hovered = false, maxPull = 0, shake = 0, lastVx = 0;
+  let grumpyUntil = 0, owUntil = 0, pokes = [], petT = 0, yawnT = -1, wasSleepy = false, phaseIdx = 0, left = Infinity;
+  let msAt = 0, msX = 0, msY = 0, prevTx = 0, prevTy = 0, cheerAt = 0;
   let t = 0, last = performance.now(), acc = 0;
   const proj = new THREE.Vector3();
 
@@ -563,92 +596,126 @@ export function createScene(THREE, canvas) {
     acc += Math.min((now - last) / 1000, 0.1); last = now;
     const moving = Math.abs(sqS.v) + Math.abs(yawS.v) + Math.abs(pitchS.v) + Math.abs(gxS.v) + Math.abs(gyS.v) + Math.abs(leafS.v) + pullV.lengthSq() > 0.02;
     const busy = grabbing || moving || hovered || running || music || t - lastMove < 1.5 || burst > 0.02 || blinkT >= 0 || hopT >= 0 || spinT >= 0 ||
-      t < dizzyUntil || t < happyUntil || t < surpriseUntil || Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - targetY()) > 0.01;
+      t < dizzyUntil || t < happyUntil || t < surpriseUntil || t < grumpyUntil || t < owUntil || yawnT >= 0 || petT > 0 || Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - targetY()) > 0.01 || Math.abs(ls - targetS()) > 0.01;
     if (!busy && acc < 1 / 30) return;
     const dt = Math.min(acc, 0.05); acc = 0; t += dt;
     const k = 1 - Math.exp(-dt * 4), m = reduce ? 0.3 : 1;
 
     run = lerp(run, running ? 1 : 0, k);
-    ly = lerp(ly, targetY(), k); ls = lerp(ls, layout[1], k * 0.9); lr = lerp(lr, layout[2], k);
+    ly = lerp(ly, targetY(), k); ls = lerp(ls, targetS(), k * 0.9); lr = lerp(lr, layout[2], k);
     shownP = lerp(shownP, progress, 1 - Math.exp(-dt * 8));
     burst *= Math.exp(-dt * 2.2);
     accent.lerp(accentTarget, k * 0.6); hot.lerp(hotTarget, k * 0.6);
 
     rig.position.y = ly + Math.sin(t * 1.2) * 0.025 * m;
     rig.scale.setScalar(ls);
-    halo.position.y = ly; halo.scale.setScalar(ls * 0.82);
+    halo.position.y = ly; halo.scale.setScalar(ls * 0.76);
 
     // ----- Where to look. Eyes lead with quick saccades; the head follows on a softer spring.
     proj.set(0, ly, 0).project(camera);
     const idle = t - lastInput;
+    const tracking = t - lastMove < 4;
+    const cdx = px - proj.x, cdy = -py - proj.y, near = Math.hypot(cdx, cdy); // cursor relative to the face
     let tx, ty;
-    if (t < sideUntil) { tx = sideDir * 1.2; ty = 0.1; }
+    if (t < grumpyUntil) { tx = cdx > 0 ? -0.7 : 0.7; ty = 0.2; }            // looks away, offended
+    else if (t < sideUntil) { tx = sideDir * 1.2; ty = 0.1; }
     else if (t < rollUntil) { tx = Math.sin((rollUntil - t) * 9) * 0.3; ty = rollDir; }
+    else if (yawnT >= 0) { tx = 0; ty = 0.7; }
     else if (t < typingUntil) { tx = Math.sin(t * 2.2) * 0.18; ty = -0.95; }
     else if (t < curiousUntil) { tx = 0.9; ty = 0.25; }
-    else if (t - lastMove < 4) { tx = px - proj.x; ty = -py - proj.y; }
-    else {
+    else if (tracking) {
+      if (t > msAt) { msX = (Math.random() * 2 - 1) * 0.04; msY = (Math.random() * 2 - 1) * 0.03; msAt = t + 0.25 + Math.random() * 0.5; } // tiny fixation jitter
+      tx = cdx + msX; ty = cdy + msY;
+    } else {
       if (t > sacAt) { // look around in small jumps, like eyes do
-        sacX = (Math.random() * 2 - 1) * (running ? 0.35 : 0.75); sacY = (Math.random() * 2 - 1) * 0.3 + (running ? -0.6 : 0);
-        sacAt = t + 0.5 + Math.random() * 1.8; if (Math.random() < 0.3 && blinkT < 0) blinkAt = t;
+        sacX = (Math.random() * 2 - 1) * (running ? 0.35 : 0.8); sacY = (Math.random() * 2 - 1) * 0.35 + (running ? -0.6 : 0);
+        sacAt = t + 0.5 + Math.random() * 1.8;
       }
       tx = sacX; ty = sacY;
     }
     tx = clamp(tx, -1.3, 1.3); ty = clamp(ty, -1.3, 1.3);
+    // A big jump of attention often comes with a blink, as it does in people
+    if (Math.hypot(tx - prevTx, ty - prevTy) > 0.6 && blinkT < 0 && Math.random() < 0.55) blinkAt = t;
+    prevTx = tx; prevTy = ty;
     const gx = step(gxS, clamp(tx, -1, 1), 520, 42, dt), gy = step(gyS, clamp(ty, -1, 1), 520, 42, dt);
-    const yaw = step(yawS, clamp(tx, -1, 1) * 0.6 * m, 70, 12, dt);
-    const nod = music ? Math.sin(t * Math.PI * 1.45) * 0.06 * m : 0;
-    step(pitchS, clamp(-ty, -1, 1) * 0.4 * m, 70, 12, dt);
-    // roll: lean into the turn, plus a slow idle sway and a curious tilt
-    step(rollS, -yaw * 0.16 + Math.sin(t * 0.7) * 0.03 * m + (t < curiousUntil ? 0.2 : 0), 50, 9, dt);
+    const yaw = step(yawS, clamp(tx, -1, 1) * 0.9 * m, 64, 11, dt);
+    const nod = music ? Math.sin(t * Math.PI * 1.45) * 0.07 * m : 0;
+    // Coming very close: it leans back a touch and its eyes cross slightly toward the cursor
+    const close = tracking && !hovered && !grabbing ? clamp(1 - near / 0.45, 0, 1) : 0;
+    step(leanS, close * 0.16 + (yawnT >= 0 ? 0.25 * Math.sin(Math.min(1, yawnT / 2.2) * Math.PI) : 0), 90, 14, dt);
+    step(convS, tracking ? clamp(1 - near / 0.6, 0, 1) * 0.02 : 0, 120, 18, dt);
+    step(pitchS, clamp(-ty, -1, 1) * 0.55 * m - leanS.x, 64, 11, dt);
+    // roll: lean into the turn, a slow weight shift, a curious tilt, and leaning into a pet
+    const sway = (Math.sin(t * 0.45) * 0.03 + Math.sin(t * 0.23 + 1.7) * 0.02) * m;
+    const petLean = petT > 1.2 ? clamp(cdx, -1, 1) * -0.18 : 0;
+    step(rollS, -yaw * 0.2 + sway + (t < curiousUntil ? 0.22 : 0) + petLean, 50, 9, dt);
     head.rotation.set(pitchS.x + nod, yaw, rollS.x);
 
-    // ----- Shaking the cursor back and forth makes it dizzy
+    // ----- Shaking the cursor back and forth makes it dizzy; slow strokes over it are petting
     const vx = (px - prevPx) / Math.max(dt, 1e-3), speed = Math.hypot(px - prevPx, py - prevPy) / Math.max(dt, 1e-3);
     prevPx = px; prevPy = py;
     if (Math.abs(vx) > 1.5 && Math.sign(vx) !== Math.sign(lastVx)) { shake += 1; lastVx = vx; }
     shake *= Math.exp(-dt * 1.2);
     if (shake > 5 && !grabbing) { shake = 0; dizzyUntil = t + 1.8; sqS.v += 3; }
+    if (hovered && !grabbing && speed > 0.04 && speed < 1.6) petT += dt; else petT = Math.max(0, petT - dt * 1.5);
 
     // ----- Blink: snaps shut, holds a beat, eases open
     if (blinkT < 0 && t > blinkAt) blinkT = 0;
     let blink = 1;
     if (blinkT >= 0) {
       blinkT += dt;
-      const c1 = 0.065, h = 0.035, o = 0.13;
+      const c1 = 0.065, h = 0.04, o = 0.14;
       blink = blinkT < c1 ? 1 - (blinkT / c1) ** 2 : blinkT < c1 + h ? 0 : 1 - (1 - Math.min(1, (blinkT - c1 - h) / o)) ** 3;
       if (blinkT > c1 + h + o) {
         blinkT = -1;
         if (doubleBlink) { doubleBlink = false; blinkAt = t + 2 + Math.random() * 4; }
-        else { doubleBlink = Math.random() < 0.2; blinkAt = t + (doubleBlink ? 0.08 : 2 + Math.random() * 4); }
+        else { doubleBlink = Math.random() < 0.2; blinkAt = t + (doubleBlink ? 0.08 : (running ? 3.5 : 2) + Math.random() * 4); }
       }
     }
 
-    // ----- Expression for this moment (first match wins)
+    // ----- Expression for this moment (first match wins). Springs below make every change smooth.
     const stretch = pull.length();
     if (grabbing) maxPull = Math.max(maxPull, stretch);
     const asleep = idle > 45 && !running && !music && !grabbing;
     const sleepy = idle > 18 && !running && !grabbing;
-    let eyesM = 'open', mouthM = 'smile', lidT = 1, pupilT = 1, archT = 0, openT = 0, wideT = 0, blushT = 0.3;
-    if (t < dizzyUntil) { eyesM = 'dizzy'; mouthM = 'o'; openT = 0.2; archT = -0.015; }
-    else if (grabbing && stretch > 0.55) { eyesM = 'strain'; openT = 0.55; blushT = 0.8; archT = 0.02; }
-    else if (grabbing) { mouthM = 'o'; pupilT = 0.78; archT = -0.045; openT = 0.35; blushT = 0.5; }
-    else if (t < surpriseUntil) { mouthM = 'o'; pupilT = 0.8; archT = -0.055; openT = 0.55; }
-    else if (t < happyUntil) { eyesM = 'happy'; openT = 0.8; wideT = 0.6; blushT = 0.75; archT = -0.012; }
-    else if (asleep) { eyesM = 'closed'; mouthM = 'o'; openT = Math.max(0, Math.sin(t * 1.3)) * 0.3 - 0.25; archT = 0.016; blushT = 0.22; }
-    else if (sleepy) { lidT = 0.42; wideT = -0.3; archT = 0.02; }
-    else if (t < ohUntil) { mouthM = 'o'; archT = -0.03; }
-    else if (hovered) { pupilT = 1.12; openT = 0.35; wideT = 0.4; blushT = 0.7; archT = -0.016; }
-    else if (music) { eyesM = Math.sin(t * Math.PI * 0.725) > 0.55 ? 'happy' : 'open'; wideT = 0.3; openT = 0.2; blushT = 0.5; }
-    else if (running) { archT = 0.013; wideT = -0.1; }
-    else if (progress > 0.001 && progress < 0.999) { mouthM = 'flat'; archT = 0.006; } // paused mid-session: "hm"
+    if (sleepy && !wasSleepy && !reduce) yawnT = 0;               // drifting off starts with a yawn
+    wasSleepy = sleepy;
+    if (yawnT >= 0) { yawnT += dt; if (yawnT > 2.2) yawnT = -1; }
+    const focusing = running && phaseIdx === 0, resting = running && phaseIdx !== 0;
+    const lastMinute = focusing && left <= 60 && left > 0;
+    if (lastMinute && t > cheerAt) { cheerAt = t + 3.2; sqS.v += 2.4; if (blinkT < 0) blinkAt = t + 0.1; } // little excited bounces
+    let eyesM = 'open', mouthM = 'smile', lidT = 1, pupilT = 1, archT = 0, openT = 0, wideT = 0, blushT = 0.3, browT = 0, curveT = 1;
+    if (t < dizzyUntil) { eyesM = 'dizzy'; mouthM = 'o'; openT = 0.2; archT = -0.015; browT = 0.25; }
+    else if (grabbing && stretch > 0.55) { eyesM = 'strain'; openT = 0.55; blushT = 0.8; archT = 0.02; browT = 0.3; }
+    else if (grabbing) { mouthM = 'o'; pupilT = 0.78; archT = -0.045; openT = 0.35; blushT = 0.5; browT = 0.2; }
+    else if (t < owUntil) { eyesM = 'strain'; mouthM = 'o'; openT = 0.1; browT = 0.35; blushT = 0.5; }
+    else if (t < surpriseUntil) { mouthM = 'o'; pupilT = 0.8; archT = -0.055; openT = 0.55; browT = 0.1; }
+    else if (t < grumpyUntil) { pupilT = 0.92; archT = 0.012; browT = -0.45; curveT = -0.6; wideT = -0.25; blushT = 0.15; }
+    else if (t < happyUntil) { eyesM = 'happy'; openT = 0.8; wideT = 0.6; blushT = 0.75; archT = -0.012; curveT = 1.25; }
+    else if (yawnT >= 0) { const u = Math.sin(Math.min(1, yawnT / 2.2) * Math.PI); eyesM = 'closed'; mouthM = 'o'; openT = u * 1.1; archT = -0.035 * u; browT = 0.15 * u; }
+    else if (asleep) { eyesM = 'closed'; mouthM = 'o'; openT = Math.max(0, Math.sin(t * 1.3)) * 0.3 - 0.25; archT = 0.016; blushT = 0.22; browT = 0.05; }
+    else if (sleepy) { lidT = 0.42; wideT = -0.3; archT = 0.02; curveT = 0.7; }
+    else if (t < ohUntil) { mouthM = 'o'; archT = -0.03; browT = 0.12; }
+    else if (petT > 1.2) { eyesM = 'happy'; openT = 0.25; wideT = 0.5; blushT = 0.9; curveT = 1.3; browT = 0.12; }
+    else if (hovered) { pupilT = 1.12; openT = 0.05; wideT = 0.35; blushT = 0.7; archT = -0.016; curveT = 1.3; }
+    else if (music) { eyesM = Math.sin(t * Math.PI * 0.725) > 0.55 ? 'happy' : 'open'; wideT = 0.3; openT = 0.2; blushT = 0.5; curveT = 1.15; }
+    else if (lastMinute) { pupilT = 1.1; archT = -0.014; wideT = 0.25; openT = 0.18; blushT = 0.55; curveT = 1.2; browT = 0.05; }
+    else if (focusing) { archT = 0.013; wideT = -0.1; browT = -0.12; curveT = 0.75; }      // calm, concentrated company
+    else if (resting) { lidT = 0.78; wideT = 0.15; blushT = 0.45; curveT = 1.1; browT = 0.1; } // relaxed on a break
+    else if (progress > 0.001 && progress < 0.999) { archT = 0.006; browT = 0.14; curveT = 0.18; wideT = -0.2; } // paused: "hm"
+    if (close > 0 && eyesM === 'open') pupilT *= 1 + close * 0.12;
     const open = step(openS, openT, 260, 24, dt);
-    if (mouthM === 'smile' && open > 0.12) mouthM = 'open';
-    show('eyes', eyesM); show('mouth', mouthM);
+    const curve = step(curveS, curveT, 200, 20, dt);
+    if (mouthM === 'smile' && open > 0.3 && curve > 0.35) mouthM = 'open'; // a small opening reads better as a smile
     const lid = step(lidS, lidT, 300, 30, dt) * blink;
+    // A blink closes into a lid line instead of squashing the pupils to nothing
+    const blinkSwap = eyesM === 'open' && (lid < 0.16 || shown.eyes === 'closed');
+    show('eyes', eyesM === 'open' && lid < 0.16 ? 'closed' : eyesM, !blinkSwap);
+    show('mouth', mouthM);
     const pupil = step(pupilS, pupilT, 320, 22, dt);
-    const arch = step(archS, archT + (1 - blink) * 0.008, 260, 20, dt);
+    const arch = step(archS, archT + (1 - blink) * 0.01, 260, 20, dt);
     const wide = step(wideS, wideT, 220, 20, dt);
+    const brow = step(browS, browT, 240, 22, dt);
     blush = lerp(blush, blushT, 1 - Math.exp(-dt * 5)); blushMat.opacity = blush * 0.75;
 
     // ----- Place the face on the (maybe stretched) surface
@@ -656,8 +723,9 @@ export function createScene(THREE, canvas) {
       if (!f.on) continue;
       if (Math.abs(f.pop.x - 1) > 1e-3 || Math.abs(f.pop.v) > 1e-3) step(f.pop, 1, 380, 17, dt);
     }
-    fx.pupilL.dx = fx.pupilR.dx = gx * 0.05; fx.pupilL.dy = fx.pupilR.dy = gy * 0.038;
-    fx.archL.dy = fx.archR.dy = -arch + gy * 0.012;
+    const conv = convS.x;
+    fx.pupilL.dx = gx * 0.058 + conv; fx.pupilR.dx = gx * 0.058 - conv; fx.pupilL.dy = fx.pupilR.dy = gy * 0.042;
+    fx.archL.dy = fx.archR.dy = -arch + gy * 0.014 + Math.abs(brow) * -0.006;
     fx.closedL.dy = fx.closedR.dy = fx.happyL.dy = fx.happyR.dy = gy * 0.01;
     for (const f of feats) {
       if (!f.on) continue;
@@ -666,12 +734,19 @@ export function createScene(THREE, canvas) {
       const p = f.pop.x;
       f.obj.scale.set(p, p, 1);
     }
-    for (const e of PUPILS) e.obj.scale.set(e.pop.x * pupil, e.pop.x * pupil * Math.max(0.06, lid), 1);
+    // Brows tilt around their middle: positive raises the inner ends (worried), negative lowers them (cross)
+    fx.archL.obj.rotateZ(brow * 0.55); fx.archR.obj.rotateZ(-brow * 0.55);
+    // A big smile pushes the cheeks up into the eyes (a real, "Duchenne" smile)
+    const cheekUp = clamp((curve - 1) * 0.9, 0, 0.22);
+    for (const e of PUPILS) e.obj.scale.set(e.pop.x * pupil * (1 + (1 - Math.max(lid, 0.16)) * 0.12), e.pop.x * pupil * Math.max(0.16, lid) * (1 - cheekUp), 1);
     const sw = 1 + wide * 0.12;
-    fx.smile.obj.scale.set(fx.smile.pop.x * sw, fx.smile.pop.x * (1 + wide * 0.1), 1);
-    fx.corners.obj.scale.set(fx.corners.pop.x * sw, fx.corners.pop.x, 1);
+    // The smile bends: 1 = icon smile, 0 = straight line, below 0 = frown
+    fx.smile.obj.scale.set(fx.smile.pop.x * sw, fx.smile.pop.x * curve * (1 + wide * 0.1), 1);
+    const cornerK = clamp(curve, 0, 1);
+    fx.corners.obj.visible = fx.corners.on && cornerK > 0.12;
+    fx.corners.obj.scale.set(fx.corners.pop.x * sw, fx.corners.pop.x * cornerK, 1);
     fx.open.obj.scale.set(fx.open.pop.x * sw, fx.open.pop.x * clamp(open, 0.15, 1.1), 1);
-    const os = 0.7 + clamp(open, 0, 1) * 0.55; fx.o.obj.scale.set(fx.o.pop.x * os * 0.9, fx.o.pop.x * os, 1);
+    const os = 0.7 + clamp(open, 0, 1.2) * 0.55; fx.o.obj.scale.set(fx.o.pop.x * os * 0.9, fx.o.pop.x * os, 1);
     if (fx.spiralL.on) { fx.spiralL.obj.rotateZ(t * 7); fx.spiralR.obj.rotateZ(-t * 7); }
 
     // ----- Squash and stretch (volume-preserving): kicked by cursor speed, clicks, hops and the beat
@@ -679,9 +754,9 @@ export function createScene(THREE, canvas) {
     if (music) sqS.v += Math.max(0, Math.sin(t * Math.PI * 2.9)) * 1.2 * dt * m;
     let hopY = 0;
     if (hopT >= 0) { const prevU = hopT / HOP; hopT += dt; const u = Math.min(1, hopT / HOP); hopY = hopHeight(u, prevU); if (u >= 1) hopT = -1; }
-    const crouch = hopT >= 0 && hopT / HOP < 0.14 ? 0.22 : 0;
+    const crouch = hopT >= 0 && hopT / HOP < 0.14 ? 0.22 : yawnT >= 0 ? -0.1 * Math.sin(Math.min(1, yawnT / 2.2) * Math.PI) : 0;
     const sq = clamp(step(sqS, crouch, 170, 10, dt), -0.45, 0.45);
-    const breathe = Math.sin(t * (running ? 2 : asleep ? 0.8 : 1.1)) * (asleep ? 0.02 : 0.012) * m;
+    const breathe = Math.sin(t * (focusing ? 1.6 : asleep ? 0.8 : 1.1)) * (asleep ? 0.022 : 0.013) * m;
     const sy = 1 - sq + breathe, sxz = 1 / Math.sqrt(Math.max(0.3, sy));
     squish.scale.set(sxz, sy, sxz);
     squish.position.y = -sq * 0.42;
@@ -720,7 +795,7 @@ export function createScene(THREE, canvas) {
   const ok = (...v) => v.every(Number.isFinite);
   let warned = 0;
   const report = (what) => { if (warned++ < 5) console.warn('Mandarinni: reset mascot ' + what); };
-  const SPRINGS = [['squash', sqS, 0], ['leaf', leafS, 0], ['yaw', yawS, 0], ['pitch', pitchS, 0], ['roll', rollS, 0], ['gaze', gxS, 0], ['gaze', gyS, 0], ['lid', lidS, 1], ['pupil', pupilS, 1], ['brow', archS, 0], ['mouth', openS, 0], ['smile', wideS, 0]];
+  const SPRINGS = [['brow tilt', browS, 0], ['smile curve', curveS, 1], ['lean', leanS, 0], ['convergence', convS, 0], ['squash', sqS, 0], ['leaf', leafS, 0], ['yaw', yawS, 0], ['pitch', pitchS, 0], ['roll', rollS, 0], ['gaze', gxS, 0], ['gaze', gyS, 0], ['lid', lidS, 1], ['pupil', pupilS, 1], ['brow', archS, 0], ['mouth', openS, 0], ['smile', wideS, 0]];
   function heal() {
     if (!ok(pull.x, pull.y, pull.z, pullV.x, pullV.y, pullV.z) || pull.length() > 3) {
       report('stretch'); pull.set(0, 0, 0); pullV.set(0, 0, 0); pullTarget.set(0, 0, 0); grabbing = false;
@@ -731,7 +806,7 @@ export function createScene(THREE, canvas) {
     if (!ok(spinAngle)) { report('spin'); spinAngle = 0; spinT = -1; squish.rotation.y = 0; }
     if (!ok(px, py)) { report('pointer'); px = py = 0; }
     if (!ok(head.position.y)) { report('hop'); hopT = -1; head.position.y = 0; }
-    if (!ok(ly, ls)) { report('layout'); ly = targetY(); ls = layout[1]; }
+    if (!ok(ly, ls)) { report('layout'); ly = targetY(); ls = targetS(); }
   }
   renderer.setAnimationLoop(frame); 
   document.addEventListener('visibilitychange', () => {
@@ -740,6 +815,14 @@ export function createScene(THREE, canvas) {
   });
 
   const kick = (v) => { sqS.v += v * 1.6; };
+  // A boop. Where you poke it matters, and poking it over and over makes it grumpy for a moment.
+  function poke(at) {
+    pokes = pokes.filter((x) => t - x < 2.5); pokes.push(t);
+    if (pokes.length >= 4) { grumpyUntil = t + 1.8; pokes = []; kick(1.2); return; }
+    if (at.y > 0.55) { owUntil = t + 0.45; leafS.v += (at.x >= 0 ? -1 : 1) * 9; kick(1.8); }   // the leaf: "ow"
+    else if (Math.abs(at.x) > 0.5 && at.y < 0.2) { happyUntil = t + 0.9; rollS.v += (at.x > 0 ? 1 : -1) * 2.5; blush = 1; kick(2); } // a cheek: blushes
+    else { happyUntil = t + 0.75; kick(3.2); } // the face: boop!
+  }
   // Any input wakes it; waking from a doze is a little startling
   function note() {
     if (t - lastInput > 45 && !running && !music) { surpriseUntil = t + 0.7; kick(2.2); blinkAt = t + 0.75; }
@@ -748,21 +831,26 @@ export function createScene(THREE, canvas) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { happyUntil = t + 1.2; kick(1.5); note(); } });
   document.documentElement.addEventListener('pointerleave', () => { hovered = false; lastMove = t - 4; });
   return {
-    setProgress(p) { progress = Math.min(1, Math.max(0, p)); },
+    setProgress(p, secondsLeft) { progress = Math.min(1, Math.max(0, p)); if (Number.isFinite(secondsLeft)) left = secondsLeft; },
     setRunning(r) {
       if (r === running) return;
       if (!r && progress > 0.001 && progress < 0.999) ohUntil = t + 0.8; // paused: "oh"
       running = r;
     },
-    setPhase(i) { const col = PHASE[i] || PHASE[0]; accentTarget.set(col[0]); hotTarget.set(col[1]); kick(1.2); blinkAt = t; },
+    setPhase(i) { phaseIdx = i | 0; const col = PHASE[i] || PHASE[0]; accentTarget.set(col[0]); hotTarget.set(col[1]); kick(1.2); blinkAt = t; },
     setLayout(name) { layout = LAYOUT[name] || LAYOUT.timer; },
+    // Free space for the mascot, as client pixels: the bottom of what is above it and the top of what is below
+    setBand(topPx, bottomPx) {
+      const r = canvas.getBoundingClientRect();
+      if (Number.isFinite(topPx) && Number.isFinite(bottomPx) && bottomPx - topPx > 40) band = [topPx - r.top, bottomPx - r.top];
+    },
     pointer(x, y) { if (!Number.isFinite(x) || !Number.isFinite(y)) return; px = x; py = y; lastMove = t; note(); },
     burst() { burst = 1; spinT = 0; spinDur = 1.1; hopT = 0; happyUntil = t + 1.8; kick(1.5); },
     setMusic(on) { music = on; if (on) { happyUntil = t + 1; kick(1.5); } else { ohUntil = t + 0.7; } note(); },
     hop() { hopT = 0; },
     react() { happyUntil = t + 0.9; kick(3); note(); },
     // Small things the user does: a key press, a scroll, or a named action from the UI
-    key(typing) { note(); kick(0.6); if (typing) typingUntil = t + 1.4; else if (blinkT < 0) blinkAt = t; },
+    key(typing) { note(); kick(0.6); if (typing) { typingUntil = t + 1.4; pitchS.v -= 0.6; } else if (blinkT < 0) blinkAt = t; }, // nods along as you type
     wheel(dy) { note(); rollDir = dy > 0 ? -1 : 1; rollUntil = t + 0.7; kick(0.5); },
     action(name) {
       note();
@@ -796,8 +884,9 @@ export function createScene(THREE, canvas) {
     },
     release() {
       if (!grabbing) return; grabbing = false; pullTarget.set(0, 0, 0); kick(1.5);
-      if (maxPull > 0.8) dizzyUntil = t + 1.4; // flung hard: sees stars
-      else happyUntil = t + 0.8;               // a gentle tug: giggles
+      if (maxPull < 0.06) return poke(grabLocal);  // barely moved: it was a boop
+      if (maxPull > 0.8) dizzyUntil = t + 1.4;    // flung hard: sees stars
+      else happyUntil = t + 0.8;                  // a gentle tug: giggles
     }
   };
 }

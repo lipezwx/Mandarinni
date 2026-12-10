@@ -112,7 +112,7 @@ $('#log-btn').onclick = () => { renderLog(); $('#log').classList.toggle('open');
 function renderLog() {
   const list = history[today()] || [];
   const streak = (() => { let n = 0; const d = new Date(); for (;;) { if (!(history[d.toISOString().slice(0, 10)] || []).length) return n; n++; d.setDate(d.getDate() - 1); } })();
-  $('#log').innerHTML = `<li class="head"><b>${list.length}</b> today · <b>${streak}</b>-day streak</li>` +
+  $('#log').innerHTML = `<li class="head"><b>${list.length}</b> today${streak > 1 ? ` · <b>${streak}</b> days in a row` : ''}</li>` +
     (list.length ? list.slice().reverse().map((e) => `<li><time>${e.t}</time>${esc(e.task || 'Untitled focus')}</li>`).join('') : '<li class="empty">Finished sessions appear here.</li>');
 }
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -129,10 +129,21 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     if (start) core.cmd('start');
     $('#welcome').classList.add('hidden'); timer.classList.remove('hidden');
     sc('setLayout', document.body.classList.contains('mini') ? 'mini' : 'timer');
-    requestAnimationFrame(placeSlider);
+    requestAnimationFrame(placeSlider); refit();
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
     emit('begin');
   }
+  // Keep the mascot as big as possible but clear of the UI: measure the free band between the controls
+  // above it and the greeting or timer digits below it, and hand that to the scene.
+  function fitAvatar() {
+    const top = (started ? $('.phases') : $('.bar')).getBoundingClientRect();
+    const below = (started ? $('#time') : $('#hello')).getBoundingClientRect();
+    const gap = started ? below.height * 0.16 : below.height * 0.12; // skip the empty space above the glyphs
+    sc('setBand', top.bottom + 10, below.top + gap - 6);
+  }
+  const refit = () => { fitAvatar(); setTimeout(fitAvatar, 950); }; // again once view transitions settle
+  new ResizeObserver(() => fitAvatar()).observe($('#root'));
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(refit);
   $('#begin').onclick = () => begin();
   $('#toggle').onclick = toggle;
   // Commands also tell the mascot, so it reacts to every action
@@ -259,7 +270,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   (function frame() {
     if (st) {
       const left = Math.max(0, st.remaining - (st.running ? performance.now() - stamp : 0));
-      sc('setProgress', 1 - left / st.total);
+      sc('setProgress', 1 - left / st.total, left / 1000);
       const sec = Math.ceil(left / 1000);
       const str = String(Math.floor(sec / 60)).padStart(2, '0') + String(sec % 60).padStart(2, '0');
       if (str !== lastStr) {
