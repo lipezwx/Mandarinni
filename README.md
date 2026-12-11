@@ -22,22 +22,26 @@ Most timers sit in a tab and get ignored. Mandarinni gives yours a face: a small
 
 ## Meet the mandarin
 
-It's the app icon as a glossy 3D figure, with a 1930s cartoon face. It reacts to almost everything you do:
+It's the app icon as a glossy 3D figure, with a 1930s cartoon face. It reacts to almost everything you do, with a range of faces: winks, a raised brow, a smirk, a pout, a worried "aww", pride, shyness.
 
 <p align="center"><img src="docs/demo.gif" alt="The mandarin follows the cursor, laughs when booped, gets grumpy when poked, stretches, sees spirals and hops when a session starts" width="400"></p>
 
 | You | The mandarin |
 |---|---|
-| Move the cursor | Follows it with its eyes first, then its head |
+| Move the cursor | Darts its eyes there first, then turns its head and lets the eyes settle back |
 | Hover over it | Smiles and blushes |
+| Keep staring at it | Gets shy, looks away and peeks back |
 | Stroke it slowly | Closes its eyes happily, like being petted |
-| Click its face, a cheek or the leaf | Laughs, blushes or says "ow" |
-| Poke it again and again | Gets grumpy and looks away |
-| Grab and pull | Gasps, then stretches like Mario's face on the Mario 64 title screen |
+| Click its face, a cheek or the leaf | Giggles, blushes, or says "ow" and looks up at its leaf |
+| Poke it again and again | Pouts and looks away |
+| Grab and pull | Gasps, then stretches like Mario's face on the Mario 64 title screen (grab it again mid-wobble, too) |
 | Fling it or shake the cursor | Sees spirals |
-| Start, pause, skip, reset | Hops, says "oh", glances away, startles |
+| Start focusing / take a break | Hops and puts on a determined face / sighs with relief |
+| Pause, skip, reset | A lopsided "hm" / "really?" with one brow up / a worried "aww" |
+| Open settings, save | Raises a brow or tilts its head / winks |
+| Finish a session | Spins, chin up, beaming |
 | Focus / break / last minute | Stays calm / relaxes / gets excited |
-| Leave it alone | Yawns and dozes off |
+| Leave it alone | Peeks at the timer, glances over its shoulder, looks up at its leaf, thinks, hums; later yawns and nods off |
 
 ## Features
 
@@ -82,9 +86,9 @@ To run the web app locally: `npm run web`, then open http://localhost:5173/web/
 
 - **No build step.** Plain ES modules and [Three.js](https://threejs.org/), served as static files from Vercel. Every push to `main` goes live; every branch gets a preview link.
 - **Cheap, glossy shading.** A matcap painted once at start-up holds the key light, the gloss and a warm rim, so each pixel is one texture read instead of real lights.
-- **A face that stays on.** The face is built from the icon's SVG paths as bevelled shapes and tapered tubes. The vertex shader re-projects them onto the fruit, so pupils can grow and brows can tilt without sinking in.
-- **Stretch on the GPU.** Grab-and-stretch is one pull vector with a soft falloff, with exact normals.
-- **Motion with springs.** The eyes lead and the head follows; blinks snap shut and ease open; hops crouch, then squash on landing.
+- **A face that lives on the surface.** The face is built from the icon's SVG paths as bevelled shapes and tapered tubes, stored as distances along the fruit plus a height. The vertex shader wraps them onto the curve, so pupils slide, brows lift and the mouth bends, shifts and turns along the surface: every part travels the same distance wherever it sits, and ink lines keep their pen width.
+- **Stretch on the GPU.** Grab-and-stretch is two pull vectors with a soft falloff (a new grab can start while the last one still wobbles), with exact normals. Hover and grab hit-test the same pulled shape, so the point you grab stays under the cursor.
+- **Motion with springs.** Solved exactly for each frame, so it moves the same at 30, 60, 120 or 240 Hz. The eyes lead and the head follows; blinks snap shut and ease open; hops crouch, then squash on landing.
 - **Light on the machine.** About 19k triangles, a capped pixel ratio, 30 fps when nothing moves, and nothing drawn while the tab is hidden.
 
 ```
