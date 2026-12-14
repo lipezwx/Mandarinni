@@ -32,7 +32,7 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq appstream desktop-file-utils
-          desktop-file-validate packaging/linux/io.github.lipezwx.Mandarinni.desktop snap/gui/mandarinni.desktop
+          desktop-file-validate packaging/linux/io.github.lipezwx.Mandarinni.desktop
           appstreamcli validate --no-net packaging/linux/io.github.lipezwx.Mandarinni.metainfo.xml
 
   build:
