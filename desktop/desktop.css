@@ -1,4 +1,6 @@
 /* Desktop-only: mini orb, weekly chart, shortcut hint */
+/* Let the rounded window and the round mini orb show through: the page itself has no background on desktop */
+html{background:transparent}
 body.mini .bar{opacity:0;transition:opacity .3s}
 body.mini:hover .bar{opacity:1}
 body.mini .bar .brand,body.mini #pin,body.mini #open-settings,body.mini #mini{display:none}

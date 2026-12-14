@@ -1,0 +1,61 @@
+# Snap Store package. CI builds the Electron app with electron-builder first
+# (dist/linux-unpacked), then this file wraps that folder into a strict snap.
+name: mandarinni
+title: Mandarinni
+version: '3.0.0' # CI sets this from package.json
+summary: Pomodoro timer with a 3D mandarin buddy
+description: |
+  Mandarinni gives your focus sessions a face: a small, glossy 3D mandarin that
+  keeps you company. It stays calm while you work, relaxes on your breaks and
+  cheers you on in the last minute. Press Enter and you are focusing.
+
+  - Start a 25-minute session with one key, or pick 50/10, 15/3 or your own rhythm
+  - Live countdown in the system tray and a small mini orb that stays on top
+  - Keyboard shortcuts to start, pause, skip and open the mini orb
+  - Lofi radio and video game music mixes, one click away
+  - A seven-day chart of your finished sessions
+
+  No account and no tracking: your settings and stats stay on your computer.
+  Music streams from YouTube and needs an internet connection; the timer works offline.
+website: https://mandarinni.vercel.app/
+source-code: https://github.com/lipezwx/Mandarinni
+issues: https://github.com/lipezwx/Mandarinni/issues
+license: MIT
+icon: assets/icon-512.png
+base: core22
+grade: stable
+confinement: strict
+compression: lzo
+
+architectures:
+  - build-on: [amd64]
+  - build-on: [arm64]
+
+apps:
+  mandarinni:
+    # Strict confinement is the sandbox here; Chromium's setuid helper can't run inside a snap.
+    command: app/mandarinni --no-sandbox
+    common-id: io.github.lipezwx.Mandarinni
+    extensions: [gnome]
+    plugs:
+      - network
+      - audio-playback
+      - browser-support
+      - unity7 # tray icon
+    environment:
+      TMPDIR: $XDG_RUNTIME_DIR
+
+parts:
+  mandarinni:
+    plugin: dump
+    source: dist/linux-unpacked
+    organize:
+      '*': app/
+    prime:
+      - -app/chrome-sandbox
+  electron-libs:
+    plugin: nil
+    stage-packages:
+      - libnss3
+      - libnspr4
+      - libasound2

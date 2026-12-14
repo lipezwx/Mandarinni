@@ -5,6 +5,12 @@
   "main": "desktop/main.js",
   "author": "lipezwx",
   "license": "MIT",
+  "homepage": "https://mandarinni.vercel.app/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lipezwx/Mandarinni.git"
+  },
+  "gypfile": false,
   "scripts": {
     "start": "electron .",
     "web": "npx --yes serve -l 5173 .",
@@ -13,22 +19,63 @@
     "dist": "electron-builder"
   },
   "dependencies": {
-    "node-addon-api": "^8.0.0",
     "three": "^0.170.0"
   },
   "devDependencies": {
     "@electron/rebuild": "^3.7.0",
     "electron": "^33.0.0",
     "electron-builder": "^25.1.0",
+    "node-addon-api": "^8.0.0",
     "node-gyp": "^10.0.0"
   },
   "build": {
-    "appId": "com.lipezwx.mandarinni",
+    "appId": "io.github.lipezwx.Mandarinni",
     "productName": "Mandarinni",
-    "files": ["desktop/**", "app/**", "assets/**", "build/Release/*.node", "node_modules/three/build/three.module.min.js"],
+    "directories": {
+      "app": "."
+    },
+    "files": [
+      "desktop/**",
+      "app/**",
+      "assets/**",
+      "build/Release/*.node",
+      "node_modules/three/build/three.module.min.js",
+      "!node_modules/three/src{,/**/*}",
+      "!node_modules/three/examples{,/**/*}",
+      "!node_modules/three/build/three.{cjs,module.js,webgpu.js,webgpu.min.js,webgpu.nodes.js,webgpu.nodes.min.js}"
+    ],
+    "asarUnpack": [
+      "build/Release/*.node"
+    ],
     "icon": "assets/icon-1024.png",
-    "win": { "target": "nsis" },
-    "mac": { "target": "dmg", "category": "public.app-category.productivity" },
-    "linux": { "target": "AppImage" }
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "executableName": "mandarinni",
+      "artifactName": "mandarinni-${version}-${arch}.${ext}",
+      "category": "Utility;Clock",
+      "synopsis": "Pomodoro timer with a 3D mandarin buddy",
+      "description": "Pomodoro timer with a 3D mandarin buddy",
+      "maintainer": "lipezwx <132392757+lipezwx@users.noreply.github.com>",
+      "desktop": {
+        "Name": "Mandarinni",
+        "GenericName": "Pomodoro Timer",
+        "Keywords": "pomodoro;timer;focus;productivity;study;lofi;",
+        "StartupWMClass": "mandarinni"
+      }
+    },
+    "deb": {
+      "packageCategory": "utils"
+    }
   }
 }

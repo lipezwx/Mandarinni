@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Mandarinni
+GenericName=Pomodoro Timer
+Comment=Pomodoro timer with a 3D mandarin buddy
+Exec=mandarinni %U
+Icon=io.github.lipezwx.Mandarinni
+Terminal=false
+Categories=Utility;Clock;
+Keywords=pomodoro;timer;focus;productivity;study;lofi;
+StartupNotify=true
+StartupWMClass=mandarinni

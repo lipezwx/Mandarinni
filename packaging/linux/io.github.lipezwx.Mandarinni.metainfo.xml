@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 lipezwx -->
+<component type="desktop-application">
+  <id>io.github.lipezwx.Mandarinni</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>Mandarinni</name>
+  <summary>Pomodoro timer with a 3D mandarin buddy</summary>
+  <developer id="io.github.lipezwx">
+    <name>lipezwx</name>
+  </developer>
+
+  <description>
+    <p>
+      Mandarinni gives your focus sessions a face: a small, glossy 3D mandarin that keeps you company.
+      It stays calm while you work, relaxes on your breaks and cheers you on in the last minute.
+      Press Enter and you are focusing.
+    </p>
+    <ul>
+      <li>Start a 25-minute session with one key, or pick 50/10, 15/3 or your own rhythm</li>
+      <li>Live countdown in the system tray and a small mini orb that stays on top</li>
+      <li>Keyboard shortcuts to start, pause, skip and open the mini orb</li>
+      <li>Lofi radio and video game music mixes, one click away</li>
+      <li>A seven-day chart of your finished sessions</li>
+    </ul>
+    <p>
+      No account and no tracking: your settings and stats stay on your computer.
+      Music streams from YouTube and needs an internet connection; the timer works offline.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.lipezwx.Mandarinni.desktop</launchable>
+
+  <url type="homepage">https://mandarinni.vercel.app/</url>
+  <url type="bugtracker">https://github.com/lipezwx/Mandarinni/issues</url>
+  <url type="vcs-browser">https://github.com/lipezwx/Mandarinni</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#ffbd6b</color>
+    <color type="primary" scheme_preference="dark">#3a2c4c</color>
+  </branding>
+
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-info">mild</content_attribute>
+  </content_rating>
+
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/v3.0.0/docs/screenshots/linux/timer.png</image>
+      <caption>A focus session with the mandarin and the countdown</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/v3.0.0/docs/screenshots/linux/settings.png</image>
+      <caption>Settings with your own rhythm and a seven-day chart</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/v3.0.0/docs/screenshots/linux/mini.png</image>
+      <caption>The mini orb, which stays on top of other windows</caption>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="3.0.0" date="2026-12-14">
+      <description>
+        <p>First release for Linux, on x64 and arm64.</p>
+      </description>
+    </release>
+  </releases>
+</component>
