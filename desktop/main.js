@@ -10,8 +10,31 @@ nativeTheme.themeSource = 'dark';
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const FULL = { width: 420, height: 700 }, MINI = { width: 230, height: 230 };
-const isWin = process.platform === 'win32', isMac = process.platform === 'darwin';
+const isWin = process.platform === 'win32', isMac = process.platform === 'darwin', isLinux = process.platform === 'linux';
 let win, tray, core, poll, mini = false, last = null, lofiOn = false;
+
+// ---------- Launch at login
+// Electron's login item API does nothing on Linux, so write an XDG autostart entry there.
+// Flatpak and Snap keep the app out of ~/.config/autostart, so the option is hidden in them.
+const linuxSandbox = isLinux && !!(process.env.FLATPAK_ID || process.env.SNAP);
+const canAutostart = () => !isLinux || (app.isPackaged && !linuxSandbox);
+const autostartFile = () => path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath('home'), '.config'),
+  'autostart', 'io.github.lipezwx.Mandarinni.desktop');
+function getOpenAtLogin() {
+  if (!isLinux) return app.getLoginItemSettings().openAtLogin;
+  return canAutostart() && fs.existsSync(autostartFile());
+}
+function setOpenAtLogin(on) {
+  if (!isLinux) return app.setLoginItemSettings({ openAtLogin: on });
+  if (!canAutostart()) return;
+  try {
+    if (!on) return fs.rmSync(autostartFile(), { force: true });
+    const exec = (process.env.APPIMAGE || process.execPath).replace(/(["`$\\])/g, '\\$1').replace(/%/g, '%%');
+    fs.mkdirSync(path.dirname(autostartFile()), { recursive: true });
+    fs.writeFileSync(autostartFile(), ['[Desktop Entry]', 'Type=Application', 'Name=Mandarinni',
+      `Exec="${exec}"`, 'Icon=io.github.lipezwx.Mandarinni', 'Terminal=false', 'X-GNOME-Autostart-enabled=true', ''].join('\n'));
+  } catch (e) { console.warn('Could not change launch at login:', e.message); }
+}
 
 // ---------- Persistence
 const file = () => path.join(app.getPath('userData'), 'mandarinni.json');
@@ -120,11 +143,11 @@ ipcMain.handle('cmd', (_e, name, ...args) => {
     case 'close': return app.quit();
     case 'mini': return setMini(args[0] ?? !mini);
     case 'lofiState': lofiOn = !!args[0]; buildMenu(!!(last && last.running)); return null;
-    case 'getConfig': return { durations: data.durations, openAtLogin: app.getLoginItemSettings().openAtLogin, onTop: win.isAlwaysOnTop(), history: data.stats };
+    case 'getConfig': return { durations: data.durations, openAtLogin: getOpenAtLogin(), canAutostart: canAutostart(), onTop: win.isAlwaysOnTop(), history: data.stats };
     case 'saveConfig': {
       const cfg = args[0] || {};
       if (Array.isArray(cfg.durations)) { data.durations = cfg.durations; core.configure(...data.durations); }
-      if (typeof cfg.openAtLogin === 'boolean') app.setLoginItemSettings({ openAtLogin: cfg.openAtLogin });
+      if (typeof cfg.openAtLogin === 'boolean') setOpenAtLogin(cfg.openAtLogin);
       if (typeof cfg.onTop === 'boolean') { data.onTop = cfg.onTop; win.setAlwaysOnTop(cfg.onTop, 'floating'); }
       save(); return true;
     }

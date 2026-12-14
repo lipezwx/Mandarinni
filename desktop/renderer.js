@@ -43,7 +43,7 @@ ui.on('settings-open', (cfg) => {
   const vals = days.map((d) => cfg.history?.[d.toISOString().slice(0, 10)] || 0), max = Math.max(4, ...vals);
   $('#settings-extra').innerHTML = `
     <label class="switch">Keep on top<input id="ontop" type="checkbox" ${cfg.onTop !== false ? 'checked' : ''}></label>
-    <label class="switch">Launch at login<input id="login" type="checkbox" ${cfg.openAtLogin ? 'checked' : ''}></label>
+    ${cfg.canAutostart === false ? '' : `<label class="switch">Launch at login<input id="login" type="checkbox" ${cfg.openAtLogin ? 'checked' : ''}></label>`}
     <div class="week">${vals.map((v, i) => `<div><i style="--h:${v / max}"><b>${v || ''}</b></i><span>${'SMTWTFS'[days[i].getDay()]}</span></div>`).join('')}</div>
     <p class="hint">Shortcuts from any app: Ctrl/Cmd+Alt+Space start or pause, +M mini, +K skip, +L lofi, +V VGM</p>`;
 });

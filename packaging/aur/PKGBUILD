@@ -1,0 +1,41 @@
+# Maintainer: lipezwx <132392757+lipezwx@users.noreply.github.com>
+pkgname=mandarinni-bin
+_pkgname=mandarinni
+_appid=io.github.lipezwx.Mandarinni
+pkgver=3.0.0
+pkgrel=1
+pkgdesc='Pomodoro timer with a 3D mandarin buddy'
+arch=('x86_64' 'aarch64')
+url='https://github.com/lipezwx/Mandarinni'
+license=('MIT')
+depends=('alsa-lib' 'gtk3' 'hicolor-icon-theme' 'libxkbcommon' 'mesa' 'nss')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+options=('!strip' '!debug')
+source=("$_pkgname-$pkgver-src.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+source_x86_64=("$url/releases/download/v$pkgver/$_pkgname-$pkgver-x64.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/$_pkgname-$pkgver-arm64.tar.gz")
+# Filled in by updpkgsums (pacman-contrib) once the release exists
+sha256sums=('SKIP')
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  local _bin=x64
+  [[ $CARCH == aarch64 ]] && _bin=arm64
+
+  install -dm755 "$pkgdir/opt/$_pkgname"
+  cp -a "$srcdir/$_pkgname-$pkgver-$_bin/." "$pkgdir/opt/$_pkgname/"
+  # Chromium uses unprivileged user namespaces on Arch, so its setuid helper isn't needed
+  rm -f "$pkgdir/opt/$_pkgname/chrome-sandbox"
+
+  install -dm755 "$pkgdir/usr/bin"
+  ln -s "/opt/$_pkgname/$_pkgname" "$pkgdir/usr/bin/$_pkgname"
+
+  cd "$srcdir/Mandarinni-$pkgver"
+  install -Dm644 "packaging/linux/$_appid.desktop" "$pkgdir/usr/share/applications/$_appid.desktop"
+  install -Dm644 "packaging/linux/$_appid.metainfo.xml" "$pkgdir/usr/share/metainfo/$_appid.metainfo.xml"
+  install -Dm644 assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/$_appid.png"
+  install -Dm644 assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/$_appid.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
