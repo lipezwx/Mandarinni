@@ -67,7 +67,9 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
 
       - name: Install dependencies (builds the C++ timer core)
-        run: npm ci
+        run: |
+          npm ci
+          test -f build/Release/mandarinni.node || { echo "::error::The C++ timer core did not build"; exit 1; }
 
       - name: Use the system fpm on arm64 (electron-builder's bundled one is x86-only)
         if: matrix.arch == 'arm64'

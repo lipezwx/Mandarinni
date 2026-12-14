@@ -44,6 +44,9 @@
       "!node_modules/three/examples{,/**/*}",
       "!node_modules/three/build/three.{cjs,module.js,webgpu.js,webgpu.min.js,webgpu.nodes.js,webgpu.nodes.min.js}"
     ],
+    "asarUnpack": [
+      "build/Release/*.node"
+    ],
     "icon": "assets/icon-1024.png",
     "win": {
       "target": "nsis"
