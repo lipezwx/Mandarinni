@@ -24,8 +24,20 @@ permissions:
   contents: read
 
 jobs:
+  metadata:
+    name: Desktop file and AppStream metadata
+    runs-on: ubuntu-24.04 # needs AppStream 1.0 for the vcs-browser URL type
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq appstream desktop-file-utils
+          desktop-file-validate packaging/linux/io.github.lipezwx.Mandarinni.desktop snap/gui/mandarinni.desktop
+          appstreamcli validate --no-net packaging/linux/io.github.lipezwx.Mandarinni.metainfo.xml
+
   build:
     name: Build (${{ matrix.arch }})
+    # Built on 22.04 so the C++ core links against an older glibc and runs on more distros
     strategy:
       fail-fast: false
       matrix:
@@ -36,9 +48,9 @@ jobs:
             runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -51,12 +63,8 @@ jobs:
           grep -q "<release version=\"$version\"" packaging/linux/io.github.lipezwx.Mandarinni.metainfo.xml \
             || { echo "::error::Add a <release version=\"$version\"> entry to the metainfo file"; exit 1; }
 
-      - name: Validate desktop file and AppStream metadata
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq appstream desktop-file-utils xvfb
-          desktop-file-validate packaging/linux/io.github.lipezwx.Mandarinni.desktop
-          appstreamcli validate --no-net packaging/linux/io.github.lipezwx.Mandarinni.metainfo.xml
+      - name: Install Xvfb for the start-up check
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
 
       - name: Install dependencies (builds the C++ timer core)
         run: npm ci
@@ -106,7 +114,7 @@ jobs:
   release:
     name: GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [metadata, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
