@@ -4,6 +4,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { Core } from '../app/core.js';
 import { mountUI } from '../app/ui.js';
 import { mountLofi } from '../app/lofi.js';
+import { inject } from '@vercel/analytics';
 
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('mandarinni:' + k)) ?? d; } catch { return d; } },
@@ -149,3 +150,6 @@ mountLofi(ui, { toast, onUnavailable: () => { pickSound('rain'); toast('Lofi is 
 ui.on('lofi', (playing) => { if (playing && mode !== 'off') setSound('off'); });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Initialize Vercel Web Analytics
+inject();
