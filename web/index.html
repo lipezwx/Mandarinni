@@ -22,6 +22,24 @@
 <link rel="apple-touch-icon" href="../assets/icon-512.png">
 <link rel="stylesheet" href="../app/styles.css">
 <link rel="stylesheet" href="web.css">
+<!-- Vercel Web Analytics: cookieless visitor stats, visible only in the team dashboard.
+     Open the site once with ?me=1 to stop counting your own visits on that browser (?me=0 to undo). -->
+<script>
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search).get('me');
+      if (q === '1') localStorage.setItem('mandarinni-owner', '1');
+      if (q === '0') localStorage.removeItem('mandarinni-owner');
+    } catch (e) {}
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    window.va('beforeSend', function (event) {
+      try { if (localStorage.getItem('mandarinni-owner') === '1') return null; } catch (e) {}
+      var u = new URL(event.url); u.searchParams.delete('me');
+      return Object.assign({}, event, { url: u.toString() });
+    });
+  })();
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <div id="root"></div>
