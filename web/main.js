@@ -4,6 +4,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { Core } from '../app/core.js';
 import { mountUI } from '../app/ui.js';
 import { mountLofi } from '../app/lofi.js';
+import { inject } from '../vendor/analytics.mjs';
+
+// Initialize Vercel Web Analytics
+inject();
 
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('mandarinni:' + k)) ?? d; } catch { return d; } },

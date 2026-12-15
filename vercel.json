@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "echo 'Web app is static: nothing to install'",
-  "buildCommand": "rm -rf public && mkdir public && cp -r app web assets public/",
+  "installCommand": "npm install",
+  "buildCommand": "rm -rf public && mkdir public && cp -r app web assets public/ && mkdir -p public/vendor && cp node_modules/@vercel/analytics/dist/index.mjs public/vendor/analytics.mjs",
   "outputDirectory": "public",
   "trailingSlash": true,
   "redirects": [
