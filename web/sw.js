@@ -1,5 +1,5 @@
 // Offline cache: app shell + Three.js + fonts. Network first for the shell, cache first for the rest.
-const CACHE = 'mandarinni-v13';
+const CACHE = 'mandarinni-v14';
 const SHELL = ['./', './index.html', './main.js', './web.css', './manifest.webmanifest',
   '../app/styles.css', '../app/ui.js', '../app/scene.js', '../app/core.js', '../app/lofi.js', '../assets/icon-192.png', '../assets/icon-512.png',
   '../assets/fonts/sacramento.woff2', '../assets/fonts/caveat.woff2', '../assets/fonts/outfit.woff2'];
@@ -10,6 +10,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Never cache YouTube (lofi radio): its player scripts and live streams must always be fresh.
   if (/(^|\.)(youtube|youtube-nocookie|ytimg|googlevideo|ggpht)\.com$/.test(new URL(e.request.url).hostname)) return;
+  // Never touch Vercel Web Analytics: its script and events must reach the network directly.
+  if (new URL(e.request.url).pathname.startsWith('/_vercel/')) return;
   const local = new URL(e.request.url).origin === location.origin;
   e.respondWith(local
     ? fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }))
