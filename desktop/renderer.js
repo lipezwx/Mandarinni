@@ -2,6 +2,7 @@
 import * as THREE from '../node_modules/three/build/three.module.min.js';
 import { mountUI } from '../app/ui.js';
 import { mountLofi } from '../app/lofi.js';
+import { mountUsers } from '../app/users.js';
 
 const api = window.mandarinni;
 const ui = mountUI({
@@ -36,6 +37,9 @@ ui.on('key', (e) => { if (e.code === 'KeyM') api.cmd('mini'); });
 const lofi = mountLofi(ui, { slot: '#bar-right' });
 api.onCommand?.((c) => { if (c === 'lofi' || c === 'vgm') lofi.toggle(c); else if (c === 'stop') lofi.stop(); });
 ui.on('lofi', (on) => api.cmd('lofiState', on));
+
+// How many people are here (web and desktop together), in settings
+mountUsers(ui, { url: 'https://mandarinni.vercel.app/api/users/' });
 
 // Extra settings: launch at login + a 7-day bar chart from the stats file.
 ui.on('settings-open', (cfg) => {

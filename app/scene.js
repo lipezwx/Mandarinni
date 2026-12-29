@@ -1,14 +1,19 @@
 // Mandarinni's mascot: the app icon as a real 3D figure, like a glossy vinyl toy.
-// A clear-coated mandarin with a dimpled peel and a 1930s rubber-hose cartoon face (arched eyes, notched
-// bean pupils on puffed cheeks, a hooked nose, a wide smile with flicked corners). Every part of the face
-// is sculpted: the pupils and mouth are raised, bevelled shapes that hug the curve of the fruit, and each
-// line is a tapered ink tube, so light and reflections roll across them as it turns.
+// A clear-coated fruit with a 1930s rubber-hose cartoon face (arched eyes, notched bean pupils on puffed
+// cheeks, a hooked nose, a wide smile with flicked corners). Every part of the face is sculpted: the pupils
+// and mouth are raised, bevelled shapes that hug the curve of the fruit, and each line is a tapered ink
+// tube, so light and reflections roll across them as it turns.
+//
+// It comes in three bodies (characters.js): a mandarin with a dimpled peel, a ribbed tomato and a lemon with
+// pointed tips. A body is only a list of numbers that the vertex shader turns into a shape and a skin, so
+// changing character slides from one list to the other while the mascot jumps and spins. The face, the
+// expressions and the springs below are the same for all three.
 //
 // The face lives on the surface. Each part is stored as distances along the fruit (arc length from its
-// anchor) plus a height, and the vertex shader wraps it back onto the curve. Sliding a pupil, lifting a
-// brow, bending, widening, shifting or turning the mouth all happen along the surface, so parts travel the
-// same distance wherever they are and don't squeeze sideways near the edges, and ink lines keep their pen
-// width however the mouth bends.
+// anchor) plus a height, and the vertex shader wraps it back onto whichever body is underneath. Sliding a
+// pupil, lifting a brow, bending, widening, shifting or turning the mouth all happen along the surface, so
+// parts travel the same distance wherever they are and don't squeeze sideways near the edges, and ink lines
+// keep their pen width however the mouth bends.
 //
 // Motion is built on springs solved exactly for each frame's time step (closed form, with the target
 // ramping across the frame), so it moves the same at 30, 60, 120 or 240 Hz. The eyes snap to whatever
@@ -32,25 +37,12 @@
 // off (no textures redrawn at runtime), the reflection map is baked once at start, the pixel ratio is
 // capped, 30 fps while nothing is happening, nothing drawn while hidden.
 
-// ---------- The face, in the same coordinates as scripts/make-icons.py (a 1184 x 1120 drawing box)
-const FACE = {
-  pupilL: 'M268,330 C265,270 340,255 390,295 C450,345 495,420 505,500 C510,545 505,575 520,590 C535,605 565,615 562,628 C555,640 530,615 500,605 C460,592 420,598 385,612 C355,625 340,650 325,648 C310,645 345,610 352,580 C360,545 345,500 340,475 C335,455 360,440 378,432 C390,425 380,412 355,408 C320,400 300,395 290,380 C275,360 268,345 268,330 Z',
-  pupilR: 'M715,300 C712,245 790,228 845,268 C905,315 945,390 955,470 C960,510 958,540 972,560 C985,575 1015,585 1010,597 C1003,608 985,585 955,575 C915,562 870,565 835,578 C805,590 790,620 776,615 C765,610 795,585 800,560 C808,520 796,470 795,445 C795,420 815,405 828,398 C838,390 828,380 805,378 C770,374 745,362 732,345 C720,328 715,315 715,300 Z',
-  archL: 'M172,326 C160,240 200,150 275,143 C352,136 422,196 468,276',
-  archR: 'M624,298 C610,228 642,112 712,108 C782,104 862,152 914,242',
-  nose: 'M654,612 C702,598 746,616 749,660 C751,700 712,722 642,726',
-  smile: 'M388,786 C424,868 522,928 640,931 C760,934 858,878 904,772',
-  flickL: 'M330,802 Q368,798 388,786 Q392,756 406,736',
-  flickR: 'M958,752 Q926,748 904,772 Q896,742 872,720',
-  mouth: 'M388,786 C424,938 522,1008 640,1011 C760,1014 858,948 904,772 Q646,802 388,786 Z',
-  tongue: 'M520,975 Q540,905 646,900 Q752,905 772,975 C730,1000 690,1006 646,1006 C600,1006 560,1000 520,975 Z',
-  closedL: 'M325,640 Q440,570 562,628', closedR: 'M776,612 Q890,548 1010,597',
-  happyL: 'M330,610 Q445,455 556,605', happyR: 'M780,590 Q892,440 1004,585',
-  strainL: 'M350,455 L490,530 L350,605', strainR: 'M990,435 L850,510 L990,585'
-};
+import { FACE, CHARACTERS, isCharacter } from './characters.js';
+
 const FC = [588, 520], FU = 1.4 / 855;                 // face units -> body units (face is 1.4 wide)
 const toRest = (fx, fy) => [(fx - FC[0]) * FU, -(fy - FC[1]) * FU - 0.02];
-const EA = 1.02, EB = 0.9, EC = 0.96;                  // the body is an ellipsoid with these radii
+const EA = 1.02, EB = 0.9, EC = 0.96;                  // the face is drawn on an ellipsoid with these radii (the mandarin's)
+const RIBS = 6;                                        // grooves around a ribbed fruit
 
 // Minimal SVG path reader for the absolute M, L, C, Q and Z commands used above
 function parsePath(d) {
@@ -110,7 +102,7 @@ export function step(s, target, k, c, dt) {
   return s.x;
 }
 
-export function createScene(THREE, canvas) {
+export function createScene(THREE, canvas, { character = 'mandarin' } = {}) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dpr = Math.min(devicePixelRatio || 1, 1.75);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: dpr < 1.5, powerPreference: 'low-power' });
@@ -121,10 +113,10 @@ export function createScene(THREE, canvas) {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
   camera.position.set(0, 0, 7);
 
-  // Phase colours for the halo and dust: [glow, hot edge]
-  const PHASE = [[0xff9a3c, 0xff4f5e], [0xc6e86a, 0x46d6a0], [0xff9f7a, 0xd8579f]];
-  const accent = new THREE.Color(PHASE[0][0]), accentTarget = accent.clone();
-  const hot = new THREE.Color(PHASE[0][1]), hotTarget = hot.clone();
+  // Colours for the halo and dust, from the character and the phase: accent and hot edge
+  let who = isCharacter(character) ? character : 'mandarin';
+  const accent = new THREE.Color(CHARACTERS[who].accent[0][0]), accentTarget = accent.clone();
+  const hot = new THREE.Color(CHARACTERS[who].accent[0][1]), hotTarget = hot.clone();
 
   const halo = new THREE.Group(); scene.add(halo);    // progress ring + dust, stays centred on the timer
   const rig = new THREE.Group(); scene.add(rig);      // the avatar's place on screen (moves per layout)
@@ -161,20 +153,24 @@ export function createScene(THREE, canvas) {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; return tex;
   })();
 
-  // ---------- Body: dimpled peel under a soft clear coat, lighter on top and deeper underneath
-  const geo = new THREE.SphereGeometry(1, 64, 44);
-  const pos = geo.attributes.position, v = new THREE.Vector3();
-  const cols = new Float32Array(pos.count * 3);
-  const top = new THREE.Color(0xffad55), mid = new THREE.Color(0xf7862a), bottom = new THREE.Color(0xc94e14), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const y = v.y;
-    pos.setXYZ(i, v.x * EA, v.y * EB, v.z * EC);
-    if (y > 0) c.copy(mid).lerp(top, y * 0.75); else c.copy(mid).lerp(bottom, Math.min(1, -y * 1.15));
-    cols.set([c.r, c.g, c.b], i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  geo.computeVertexNormals();
+  // ---------- What makes each fruit, as plain numbers, so one can turn into another
+  const rgb = (hex) => new THREE.Color(hex).toArray();
+  const GENES = Object.fromEntries(Object.entries(CHARACTERS).map(([id, { shape, face, span, ring, skin }]) => [id, {
+    radii: shape.radii, poles: [...shape.top, ...shape.bottom], ribs: [shape.ribs], crown: [shape.crown], face: [face.size, face.y], span, ring: [ring],
+    top: rgb(skin.top), mid: rgb(skin.mid), bottom: rgb(skin.bottom), tint: rgb(skin.poles), tintK: skin.polesK, rim: rgb(skin.rim), blush: rgb(skin.blush),
+    coat: [...skin.pores, skin.gloss, skin.glint]
+  }]));
+  const BOUNCY = new Set(['radii', 'poles', 'ribs', 'crown', 'face', 'span', 'ring']); // these may overshoot, colours may not
+  const copyOf = (g) => Object.fromEntries(Object.entries(g).map(([k, a]) => [k, a.slice()]));
+  const fruit = copyOf(GENES[who]), morph = { x: 1, v: 0, T: 1 }; // the body as it is right now
+  let from = GENES[who], morphing = false;
+
+  // ---------- Body: a unit sphere that the vertex shader shapes and paints as the current fruit
+  const geo = new THREE.SphereGeometry(1, 72, 56), dirs = geo.attributes.position.array;
+  // How far the skin is from the ellipsoid in the direction (x, y, z) of the unit sphere. Same as skin() in the shader.
+  const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  const skinAt = ({ poles: p, ribs }, x, y, z) => 1 + p[0] * Math.exp((y - 1) * p[1]) + p[2] * Math.exp((-y - 1) * p[3]) +
+    ribs[0] * Math.cos(RIBS * Math.atan2(x, z + 1e-5)) * (1 - y * y) * smooth(-0.15, 0.85, y);
 
   // Peel pores: a small tiling texture drawn once (white = smooth, darker = a pore)
   const peel = document.createElement('canvas'); peel.width = peel.height = 128;
@@ -196,11 +192,18 @@ export function createScene(THREE, canvas) {
   // each a vector with a soft falloff around its grab point, all in the body's resting space.
   const SIGMA2 = 0.32;
   const pullA = V3(), grabA = V3(), pullB = V3(), grabB = V3();
-  const deform = { uPull: { value: pullA }, uGrab: { value: grabA }, uPull2: { value: pullB }, uGrab2: { value: grabB }, uSig: { value: SIGMA2 } };
+  const deform = {
+    uPull: { value: pullA }, uGrab: { value: grabA }, uPull2: { value: pullB }, uGrab2: { value: grabB }, uSig: { value: SIGMA2 },
+    uE: { value: V3() }, uPoles: { value: new THREE.Vector4() }, uRibs: { value: 0 }, uFace: { value: 1 }, uRimCol: { value: new THREE.Color() } // the fruit
+  };
   const bodyM = { value: new THREE.Matrix4() }, bodyInv = { value: new THREE.Matrix4() };
-  const E3 = new THREE.Vector3(EA, EB, EC), f5 = (x) => x.toFixed(5);
+  const E3 = new THREE.Vector3(EA, EB, EC);
   const TOY_VERT = `
     uniform vec3 uPull, uGrab, uPull2, uGrab2; uniform float uSig; uniform mat4 uBody, uBodyInv;
+    uniform vec3 uE; uniform vec4 uPoles; uniform float uRibs, uFace; // the fruit: radii, poles, ribs, size of its face
+    #ifdef BODY
+      uniform vec3 uTop, uMid, uBottom, uTint, uTintK;
+    #endif
     #ifdef SURFACE
       // where this face part sits: its anchor on the fruit, the anchor's frame (right, up, out), and how the
       // part is moved this frame along the surface (a 2D map in arc-length units, plus the pen width)
@@ -208,17 +211,29 @@ export function createScene(THREE, canvas) {
       attribute vec4 aTube; // ink lines: offset from the line's centre (xy) and the line's direction (zw)
     #endif
     varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol;
-    const vec3 E = vec3(${f5(EA)}, ${f5(EB)}, ${f5(EC)});
+    // how far the skin is from the ellipsoid along the unit direction q: tips or dimples at the poles, and ribs
+    float skin(vec3 q) {
+      return 1. + uPoles.x * exp((q.y - 1.) * uPoles.y) + uPoles.z * exp((-q.y - 1.) * uPoles.w)
+        + uRibs * cos(${RIBS}. * atan(q.x, q.z + 1e-5)) * (1. - q.y * q.y) * smoothstep(-.15, .85, q.y);
+    }
     // turn v by the smallest rotation that takes direction a to direction b
     vec3 carry(vec3 a, vec3 b, vec3 v) { vec3 k = cross(a, b); return v * dot(a, b) + cross(k, v) + k * (dot(k, v) / (1. + dot(a, b))); }
     void main() {
       vec3 p, n; vCol = vec3(1.);
       #if defined(BODY)
-        p = position; n = normal; vCol = color;
+        vec3 q = normalize(position); float r = skin(q);
+        p = uE * q * r;
+        // the normal, from the slope of the skin along two directions across the sphere
+        vec3 t1 = normalize(cross(abs(q.y) < .95 ? vec3(0., 1., 0.) : vec3(1., 0., 0.), q)), t2 = cross(q, t1);
+        const float h = .01;
+        float g1 = skin(normalize(q + h * t1)) - skin(normalize(q - h * t1)), g2 = skin(normalize(q + h * t2)) - skin(normalize(q - h * t2));
+        n = normalize((r * q - (g1 * t1 + g2 * t2) / (2. * h)) / uE);
+        vCol = q.y > 0. ? mix(uMid, uTop, q.y * .75) : mix(uMid, uBottom, min(1., -q.y * 1.15)); // lighter on top, deeper underneath
+        vCol = mix(vCol, uTint, uTintK.x * exp((q.y - 1.) * uTintK.z) + uTintK.y * exp((-q.y - 1.) * uTintK.z));
       #elif defined(SURFACE)
         // position.xy is the part's offset from its anchor measured along the fruit, position.z its height.
-        // Bend, scale and turn it in those terms, then wrap it onto the ellipsoid (exact on the unit sphere
-        // the ellipsoid is stretched from, and arc-length preserving to first order on the fruit itself).
+        // Bend, scale and turn it in those terms, then wrap it onto the fruit (exact on the unit sphere the
+        // ellipsoid is stretched from, and arc-length preserving to first order on the fruit itself).
         mat2 L = mat2(uL.xy, uL.zw);
         vec2 st; vec3 nl;
         if (dot(aTube.zw, aTube.zw) > .25) {
@@ -233,12 +248,12 @@ export function createScene(THREE, canvas) {
           nl = vec3(mat2(L[1][1], -L[1][0], -L[0][1], L[0][0]) * normal.xy, (L[0][0] * L[1][1] - L[0][1] * L[1][0]) * normal.z);
           if (dot(nl, nl) < 1e-12) nl = vec3(0., 0., 1.);
         }
-        st += uT;
-        vec3 qA = uA / E, tq = (uF[0] * st.x + uF[1] * st.y) / E;
+        st = (st + uT) * uFace;
+        vec3 qA = uA / uE, tq = (uF[0] * st.x + uF[1] * st.y) / uE;
         float th = length(tq);
         vec3 q = th > 1e-6 ? qA * cos(th) + tq * (sin(th) / th) : qA;
-        p = E * q * (1. + position.z);
-        n = carry(uF[2], normalize(q / E), uF * nl);
+        p = uE * q * (skin(q) + position.z * uFace);
+        n = carry(uF[2], normalize(q / uE), uF * nl);
       #else
         // stem and leaf: into the body's resting space
         mat4 toBody = uBodyInv * modelMatrix;
@@ -257,9 +272,9 @@ export function createScene(THREE, canvas) {
       gl_Position = projectionMatrix * mv;
     }`;
   const TOY_FRAG = `
-    uniform sampler2D uMatcap; uniform vec3 uColor; uniform vec3 uRim; uniform float uSpec, uAmb, uDiff, uEdge, uOpacity, uGlint;
+    uniform sampler2D uMatcap; uniform vec3 uColor; uniform vec3 uRimCol; uniform float uRim, uSpec, uAmb, uDiff, uEdge, uOpacity, uGlint;
     #ifdef BODY
-      uniform sampler2D uPores; uniform vec2 uRep;
+      uniform sampler2D uPores; uniform vec2 uRep, uPore; // uPore: how much the pores darken the skin and break up the gloss
     #endif
     #ifdef BLUSH
       uniform sampler2D uMap;
@@ -273,12 +288,12 @@ export function createScene(THREE, canvas) {
         vec3 v = normalize(vView);
         vec3 x = normalize(vec3(v.z, 0., -v.x)), y = cross(v, x);
         vec4 m = texture2D(uMatcap, vec2(dot(x, n), dot(y, n)) * .495 + .5);
-        float pore = 1.;
+        vec2 pore = vec2(1.);
         #ifdef BODY
-          pore = texture2D(uPores, vUv * uRep).r;
+          pore = mix(pore, vec2(texture2D(uPores, vUv * uRep).r), uPore);
         #endif
         vec3 base = uColor * vCol;
-        vec3 c = base * (uAmb + m.r * uDiff) * mix(1., pore, .25) + uSpec * m.g * pore * pore + uRim * m.b;
+        vec3 c = base * (uAmb + m.r * uDiff) * pore.x + uSpec * m.g * pore.y * pore.y + uRimCol * uRim * m.b;
         c *= 1. - uEdge * pow(1. - max(0., dot(n, v)), 3.);
         c += uGlint * smoothstep(.9988, .9996, dot(n, normalize(vec3(-.36, .5, 1.)))); // a small, crisp cartoon catchlight
         gl_FragColor = vec4(c, uOpacity);
@@ -287,46 +302,54 @@ export function createScene(THREE, canvas) {
     }`;
   function toy({ color = 0xffffff, spec = 0.6, rim = 0.5, amb = 0.38, diff = 0.8, edge = 0.25, glint = 0, body: isBody = false, place = null, blush = null } = {}) {
     const u = {
-      uBody: bodyM, uBodyInv: bodyInv, uMatcap: { value: matcap }, uColor: { value: new THREE.Color(color) }, uSpec: { value: spec }, uRim: { value: new THREE.Color(0xff8a3c).multiplyScalar(rim) },
+      uBody: bodyM, uBodyInv: bodyInv, uMatcap: { value: matcap }, uColor: { value: new THREE.Color(color) }, uSpec: { value: spec }, uRim: { value: rim },
       uAmb: { value: amb }, uDiff: { value: diff }, uEdge: { value: edge }, uOpacity: { value: 1 }, uGlint: { value: glint }, ...deform
     };
-    if (isBody) Object.assign(u, { uPores: { value: poreTex }, uRep: { value: new THREE.Vector2(7, 3.5) } });
+    if (isBody) Object.assign(u, { uPores: { value: poreTex }, uRep: { value: new THREE.Vector2(7, 3.5) }, uPore: { value: new THREE.Vector2() },
+      uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uBottom: { value: new THREE.Color() }, uTint: { value: new THREE.Color() }, uTintK: { value: V3() } });
     if (place) Object.assign(u, place);
     if (blush) u.uMap = { value: blush };
     const defines = isBody ? { BODY: '' } : place ? (blush ? { SURFACE: '', BLUSH: '' } : { SURFACE: '' }) : {};
-    const mat = new THREE.ShaderMaterial({ uniforms: u, vertexColors: isBody, defines, vertexShader: TOY_VERT, fragmentShader: TOY_FRAG });
+    const mat = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: TOY_VERT, fragmentShader: TOY_FRAG });
     if (blush) Object.assign(mat, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     return mat;
   }
-  const bodyMat = toy({ body: true, spec: 0.3, rim: 0.8, amb: 0.42, diff: 0.78, edge: 0.42, glint: 0.15 });
+  const bodyMat = toy({ body: true, rim: 0.8, amb: 0.42, diff: 0.78, edge: 0.42 });
   const body = new THREE.Mesh(geo, bodyMat);
-  squish.add(body);
+  body.frustumCulled = false; squish.add(body);
 
-  // ---------- Hit tests run against the pulled shape you see, not the resting one. A copy of the body
-  // mesh (same triangles) is bent on the CPU with the shader's formula only while something is pulled;
-  // the hit is then mapped back to the resting surface with the same barycentric weights.
+  // ---------- Hit tests run against the shape you see: a copy of the body (same triangles) that is given the
+  // current fruit's shape on the CPU, and bent with the shader's formula only while something is pulled. A hit
+  // on the bent copy is mapped back to the resting surface with the same barycentric weights.
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), dragPlane = new THREE.Plane();
-  const hitGeo = geo.clone(), restP = geo.attributes.position.array, hitP = hitGeo.attributes.position.array;
+  const restP = new Float32Array(dirs.length), hitP = new Float32Array(dirs.length), hitGeo = new THREE.BufferGeometry();
+  hitGeo.setIndex(geo.index); hitGeo.setAttribute('position', new THREE.BufferAttribute(hitP, 3));
   const hitMesh = new THREE.Mesh(hitGeo, bodyMat);
   hitMesh.matrixAutoUpdate = hitMesh.matrixWorldAutoUpdate = false; // not in the scene: it borrows the body's matrix
+  let reshaped = true, bent = false; // reshaped: the fruit changed since restP was built
   const hA = V3(), hB = V3(), hC = V3(), bary = V3(), hitLocal = V3(), toLocal = new THREE.Matrix4();
   const wAt = (x, y, z, g) => { const dx = x - g.x, dy = y - g.y, dz = z - g.z; return Math.exp(-(dx * dx + dy * dy + dz * dz) / SIGMA2); };
   function toNdc(cx, cy) { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) { ndc.set(0, 0); return; } ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); }
   function hitBody(cx, cy) {
     toNdc(cx, cy); ray.setFromCamera(ndc, camera);
-    let mesh = body;
-    if (pullA.lengthSq() + pullB.lengthSq() > 1e-8) {
-      for (let i = 0; i < restP.length; i += 3) {
-        const x = restP[i], y = restP[i + 1], z = restP[i + 2], a = wAt(x, y, z, grabA), b = wAt(x, y, z, grabB);
-        hitP[i] = x + pullA.x * a + pullB.x * b; hitP[i + 1] = y + pullA.y * a + pullB.y * b; hitP[i + 2] = z + pullA.z * a + pullB.z * b;
-      }
-      hitGeo.computeBoundingSphere(); hitMesh.matrixWorld.copy(body.matrixWorld); mesh = hitMesh;
+    if (reshaped) for (let i = 0; i < dirs.length; i += 3) {
+      const x = dirs[i], y = dirs[i + 1], z = dirs[i + 2], r = skinAt(fruit, x, y, z);
+      restP[i] = fruit.radii[0] * x * r; restP[i + 1] = fruit.radii[1] * y * r; restP[i + 2] = fruit.radii[2] * z * r;
     }
-    const hit = ray.intersectObject(mesh, false)[0];
+    const pulled = pullA.lengthSq() + pullB.lengthSq() > 1e-8;
+    if (pulled) for (let i = 0; i < restP.length; i += 3) {
+      const x = restP[i], y = restP[i + 1], z = restP[i + 2], a = wAt(x, y, z, grabA), b = wAt(x, y, z, grabB);
+      hitP[i] = x + pullA.x * a + pullB.x * b; hitP[i + 1] = y + pullA.y * a + pullB.y * b; hitP[i + 2] = z + pullA.z * a + pullB.z * b;
+    }
+    else if (reshaped || bent) hitP.set(restP);
+    if (pulled || reshaped || bent) hitGeo.computeBoundingSphere();
+    bent = pulled; reshaped = false;
+    hitMesh.matrixWorld.copy(body.matrixWorld);
+    const hit = ray.intersectObject(hitMesh, false)[0];
     if (!hit) return null;
-    const arr = mesh.geometry.attributes.position.array, f = hit.face, rest = V3().fromArray(restP, f.a * 3);
+    const f = hit.face, rest = V3().fromArray(restP, f.a * 3);
     hitLocal.copy(hit.point).applyMatrix4(toLocal.copy(body.matrixWorld).invert()); // (worldToLocal would recompute hitMesh's matrix)
-    if (THREE.Triangle.getBarycoord(hitLocal, hA.fromArray(arr, f.a * 3), hB.fromArray(arr, f.b * 3), hC.fromArray(arr, f.c * 3), bary)) {
+    if (THREE.Triangle.getBarycoord(hitLocal, hA.fromArray(hitP, f.a * 3), hB.fromArray(hitP, f.b * 3), hC.fromArray(hitP, f.c * 3), bary)) {
       rest.multiplyScalar(bary.x).addScaledVector(hA.fromArray(restP, f.b * 3), bary.y).addScaledVector(hB.fromArray(restP, f.c * 3), bary.z);
     }
     return { point: hit.point, rest };
@@ -334,9 +357,9 @@ export function createScene(THREE, canvas) {
 
   // ---------- Placing things on the surface of the fruit
   const UP = new THREE.Vector3(0, 1, 0);
-  function surf(x, y, out, nOut) {
-    const nx = x / EA, ny = y / EB, nz = Math.sqrt(Math.max(1e-4, 1 - nx * nx - ny * ny));
-    out.set(x, y, EC * nz); nOut.set(x / (EA * EA), y / (EB * EB), out.z / (EC * EC)).normalize();
+  function surf(x, y, out, nOut, E = E3) {
+    const nx = x / E.x, ny = y / E.y, nz = Math.sqrt(Math.max(1e-4, 1 - nx * nx - ny * ny));
+    out.set(x, y, E.z * nz); nOut.set(nx / E.x, ny / E.y, nz / E.z).normalize();
   }
   // Smooth normals across bevels but keep the crease where the bevel meets the flat top
   function smoothNormals(g, deg) {
@@ -539,7 +562,7 @@ export function createScene(THREE, canvas) {
     const A = V3(), Nn = V3(), X = V3(), Y = V3();
     surf(ax, ay, A, Nn); X.crossVectors(UP, Nn).normalize(); Y.crossVectors(Nn, X);
     const u = {
-      uA: { value: A }, uF: { value: new THREE.Matrix3().set(X.x, Y.x, Nn.x, X.y, Y.y, Nn.y, X.z, Y.z, Nn.z) },
+      uA: { value: V3() }, uF: { value: new THREE.Matrix3() }, // where it sits on the current fruit: see seat()
       uL: { value: new THREE.Vector4(1, 0, 0, 1) }, uT: { value: new THREE.Vector2() }, uPen: { value: 1 }
     };
     const g = new THREE.Group(), mats = [];
@@ -549,6 +572,13 @@ export function createScene(THREE, canvas) {
     }
     const f = { obj: g, ax, ay, u, mats, tx: 0, ty: 0, rot: 0, sx: 1, sy: 1, pop: { x: 1, v: 0, T: 1 }, on: true, out: false };
     face.add(g); feats.push(f); return f;
+  }
+  // Put a part's anchor on the current fruit: the same place on the face, at that fruit's size
+  const seatA = V3(), seatN = V3(), seatX = V3(), seatY = V3();
+  function seat(f) {
+    const [size, up] = fruit.face;
+    surf(f.ax * size, f.ay * size + up, seatA, seatN, deform.uE.value); seatX.crossVectors(UP, seatN).normalize(); seatY.crossVectors(seatN, seatX);
+    f.u.uA.value.copy(seatA); f.u.uF.value.set(seatX.x, seatY.x, seatN.x, seatX.y, seatY.y, seatN.y, seatX.z, seatY.z, seatN.z);
   }
   const EYE_L = [415, 610], EYE_R = [870, 590];
   const ellipse = (rx, ry) => { const s = new THREE.Shape(); s.absellipse(0, 0, rx, ry, 0, Math.PI * 2); return s; };
@@ -574,7 +604,7 @@ export function createScene(THREE, canvas) {
   for (const [k, at] of [['blushL', [360, 700]], ['blushR', [940, 680]]]) {
     const [ax, ay] = toRest(...at), g = new THREE.CircleGeometry(0.15, 28), p = g.attributes.position, nrm = g.attributes.normal, s = V3(), n = V3();
     for (let i = 0; i < p.count; i++) { surf(ax + p.getX(i), ay + p.getY(i) * 0.75, s, n); s.addScaledVector(n, 0.004); p.setXYZ(i, s.x, s.y, s.z); nrm.setXYZ(i, n.x, n.y, n.z); }
-    fx[k] = feature([[{ geo: g, ax, ay }, { color: 0xff4d5a, blush: blushTex }]], at);
+    fx[k] = feature([[{ geo: g, ax, ay }, { blush: blushTex }]], at);
     fx[k].obj.children[0].renderOrder = 1;
   }
   const blushMats = [fx.blushL.mats[0], fx.blushR.mats[0]];
@@ -603,23 +633,95 @@ export function createScene(THREE, canvas) {
   }
   show('eyeL', 'open', false); show('eyeR', 'open', false); show('mouth', 'smile', false);
 
-  // ---------- Stem and leaf on top; the leaf trails behind head movement
-  const leafRoot = new THREE.Group(); leafRoot.position.set(0, 0.86, 0); squish.add(leafRoot);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.05, 0.18, 12), toy({ color: 0x7a4524, spec: 0.25, rim: 0.3, edge: 0.2 }));
-  stem.position.y = 0.07; stem.rotation.z = -0.12; leafRoot.add(stem);
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0); shape.bezierCurveTo(0.12, 0.2, 0.42, 0.22, 0.62, 0.1); shape.bezierCurveTo(0.45, -0.08, 0.18, -0.1, 0, 0);
-  const leafGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 3, curveSegments: 16 });
-  { // curl the leaf a little so it is not a flat cut-out
-    const p = leafGeo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) + x * x * 0.35 - Math.abs(y - 0.05) * 0.12); }
-    leafGeo.computeVertexNormals();
+  // ---------- What grows on top. Each fruit has its own; the others are folded away. All of it trails behind
+  // head movement: sway(a, b) gets the side-to-side swing and the nod, in radians.
+  const crowns = new THREE.Group(); squish.add(crowns);
+  const G = () => new THREE.Group(), at = (x, y) => new THREE.Vector2(x, y);
+  // A puffy leaf: an ellipse swept along a line of [x, y] points, as wide as width(u) for u = 0..1, with a pointed end
+  function blade(line, width, thick) {
+    const R = 10, M = line.length, P = [], I = [];
+    line.forEach(([x, y], i) => {
+      const [ax, ay] = line[Math.max(0, i - 1)], [bx, by] = line[Math.min(M - 1, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+      const w = width(i / (M - 1)), h = thick * Math.min(1, w * 14);
+      for (let j = 0; j < R; j++) {
+        const a = (j / R) * Math.PI * 2, u = Math.sin(a) * h - Math.cos(a) ** 2 * w * 0.28; // the edges curl down a little
+        P.push(x - ((by - ay) / l) * u, y + ((bx - ax) / l) * u, Math.cos(a) * w);
+      }
+    });
+    for (let i = 0; i < M - 1; i++) for (let j = 0; j < R; j++) { const a = i * R + j, b = i * R + ((j + 1) % R); I.push(a, a + R, b, b, a + R, b + R); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
   }
-  const leafPivot = new THREE.Group(); leafPivot.position.y = 0.14; leafRoot.add(leafPivot);
-  const leaf = new THREE.Mesh(leafGeo, toy({ color: 0x66c45a, spec: 0.45, rim: 0.35, amb: 0.45, diff: 0.75, edge: 0.15, glint: 0.3 }));
-  leaf.rotation.set(-0.35, 0.5, 0.45); leafPivot.add(leaf);
-  const vein = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.02, 0.01, 0.045), new THREE.Vector3(0.3, 0.1, 0.07), new THREE.Vector3(0.56, 0.1, 0.16)), 16, 0.008, 5), toy({ color: 0x3f8f3a, spec: 0.3, rim: 0.1, edge: 0 }));
-  leaf.add(vein);
+  const LEAF = { spec: 0.45, rim: 0.35, amb: 0.45, diff: 0.75, edge: 0.15, glint: 0.3 };
+  const CROWNS = {
+    mandarin() {
+      const g = G(), stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.05, 0.18, 12), toy({ color: 0x7a4524, spec: 0.25, rim: 0.3, edge: 0.2 }));
+      stem.position.y = 0.07; stem.rotation.z = -0.12; g.add(stem);
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0); shape.bezierCurveTo(0.12, 0.2, 0.42, 0.22, 0.62, 0.1); shape.bezierCurveTo(0.45, -0.08, 0.18, -0.1, 0, 0);
+      const leafGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 3, curveSegments: 16 });
+      { // curl the leaf a little so it is not a flat cut-out
+        const p = leafGeo.attributes.position;
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) + x * x * 0.35 - Math.abs(y - 0.05) * 0.12); }
+        leafGeo.computeVertexNormals();
+      }
+      const pivot = G(); pivot.position.y = 0.14; g.add(pivot);
+      const leaf = new THREE.Mesh(leafGeo, toy({ color: 0x66c45a, ...LEAF }));
+      leaf.rotation.set(-0.35, 0.5, 0.45); pivot.add(leaf);
+      const vein = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.02, 0.01, 0.045), new THREE.Vector3(0.3, 0.1, 0.07), new THREE.Vector3(0.56, 0.1, 0.16)), 16, 0.008, 5), toy({ color: 0x3f8f3a, spec: 0.3, rim: 0.1, edge: 0 }));
+      leaf.add(vein);
+      return [g, (a, b) => pivot.rotation.set(b, 0, a)];
+    },
+    // A star of sepals that drapes over the shoulders of the tomato and curls up at the tips, and a bent stem
+    tomato() {
+      const g = G(), T = GENES.tomato, green = toy({ color: 0x55b046, ...LEAF }), sepals = [];
+      // each one follows the skin outward from the stem: how far it reaches (radians from the top) and how much its
+      // tip lifts. The first falls over the forehead like a lock of hair.
+      [[0.76, 0.03], [0.64, 0.2], [0.68, 0.32], [0.6, 0.36], [0.66, 0.3], [0.68, 0.16]].forEach(([reach, curl], k) => {
+        const turn = -Math.PI / 2 + (k * Math.PI) / 3 + 0.06, line = [];
+        for (let i = 0; i <= 16; i++) {
+          const u = i / 16, a = 0.03 + reach * u, x = Math.sin(a) * Math.cos(turn), y = Math.cos(a), z = -Math.sin(a) * Math.sin(turn), r = skinAt(T, x, y, z);
+          line.push([Math.hypot(T.radii[0] * x, T.radii[2] * z) * r, T.radii[1] * y * r - T.crown[0] + 0.024 + curl * u ** 2.6]);
+        }
+        const m = new THREE.Mesh(blade(line, (u) => 0.125 * (0.55 + 1.5 * u) * (1 - u) ** 0.8, 0.022), green), arm = G();
+        arm.rotation.y = turn; arm.add(m); g.add(arm); sepals.push(m);
+      });
+      const path = new THREE.CatmullRomCurve3([[0, -0.03, 0], [0.004, 0.1, 0], [0.03, 0.21, 0.005], [0.1, 0.3, 0.01]].map((q) => new THREE.Vector3(...q)));
+      const stemGeo = new THREE.TubeGeometry(path, 14, 0.036, 10), sp = stemGeo.attributes.position, c0 = V3(), q0 = V3();
+      for (let i = 0; i < sp.count; i++) { // thicker where it meets the fruit and at the cut end
+        const u = Math.floor(i / 11) / 14; path.getPointAt(u, c0); q0.fromBufferAttribute(sp, i).sub(c0).multiplyScalar(1 + 0.55 * (1 - u) ** 3 + 0.35 * smooth(0.6, 1, u)).add(c0); sp.setXYZ(i, q0.x, q0.y, q0.z);
+      }
+      stemGeo.computeVertexNormals();
+      const bark = toy({ color: 0x3f8c38, spec: 0.3, rim: 0.3, edge: 0.2 }), cap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), bark);
+      cap.position.copy(path.getPointAt(1)); cap.scale.set(0.45, 1, 1); cap.rotation.z = 0.7;
+      const stem = G(); stem.add(new THREE.Mesh(stemGeo, bark), cap); g.add(stem);
+      return [g, (a, b) => { sepals.forEach((m, i) => (m.rotation.z = -a * 0.32 + b * 0.2 * (i % 2 ? 1 : -1))); stem.rotation.set(b * 0.5, 0, a * 0.5); }];
+    },
+    // A short stem and one long, darker leaf
+    lemon() {
+      const g = G(), stem = new THREE.Mesh(new THREE.LatheGeometry([at(0, -0.06), at(0.062, -0.05), at(0.05, 0), at(0.034, 0.05), at(0.036, 0.1), at(0, 0.108)], 14), toy({ color: 0x77803a, spec: 0.25, rim: 0.3, edge: 0.2 }));
+      g.add(stem);
+      const pivot = G(); pivot.position.y = 0.06; g.add(pivot);
+      const line = []; for (let i = 0; i <= 18; i++) { const u = i / 18; line.push([0.68 * u, 0.2 * Math.sin(u * Math.PI * 0.72) - 0.05 * u * u]); }
+      const leaf = new THREE.Mesh(blade(line, (u) => 0.155 * Math.sin(Math.PI * Math.min(1, u) ** 0.8) ** 0.85 + 0.012 * (1 - u), 0.02), toy({ color: 0x3f9a45, ...LEAF }));
+      leaf.rotation.set(0.95, 0.35, 0.28); pivot.add(leaf);
+      const rib = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.slice(1, -1).map(([x, y]) => new THREE.Vector3(x, y + 0.017, 0))), 20, 0.009, 5), toy({ color: 0x2c7434, spec: 0.3, rim: 0.1, edge: 0 }));
+      leaf.add(rib);
+      return [g, (a, b) => pivot.rotation.set(b, 0, a)];
+    }
+  };
+  const tops = Object.entries(CROWNS).map(([id, build]) => { const [obj, sway] = build(), x = id === who ? 1 : 0; crowns.add(obj); return { id, obj, sway, pop: { x, v: 0, T: x } }; });
+
+  // Put the numbers in `fruit` on screen
+  function wear() {
+    deform.uE.value.fromArray(fruit.radii); deform.uPoles.value.fromArray(fruit.poles); deform.uRibs.value = fruit.ribs[0]; deform.uFace.value = fruit.face[0]; deform.uRimCol.value.fromArray(fruit.rim);
+    const u = bodyMat.uniforms;
+    u.uTop.value.fromArray(fruit.top); u.uMid.value.fromArray(fruit.mid); u.uBottom.value.fromArray(fruit.bottom); u.uTint.value.fromArray(fruit.tint); u.uTintK.value.fromArray(fruit.tintK);
+    u.uPore.value.fromArray(fruit.coat); u.uSpec.value = fruit.coat[2]; u.uGlint.value = fruit.coat[3];
+    for (const m of blushMats) m.uniforms.uColor.value.fromArray(fruit.blush);
+    for (const f of feats) seat(f);
+    crowns.position.y = fruit.crown[0]; reshaped = true;
+  }
+  wear();
 
   // ---------- Progress halo: thin core torus + wide faint bloom torus + a glowing comet head
   const ringUniforms = { uP: { value: 0 }, uA: { value: accent }, uB: { value: hot }, uOn: { value: 0 } };
@@ -679,9 +781,9 @@ export function createScene(THREE, canvas) {
     const halfH = camera.position.z * HALF_FOV, halfW = halfH * camera.aspect;
     const toY = (p) => (0.5 - p / H) * 2 * halfH;
     const yt = toY(band[0]), yb = toY(band[1]);
-    // the mascot spans from 0.92 below its centre (body) to 1.2 above it (leaf)
-    const sc = Math.max(0.45, Math.min(layout[1], (yt - yb) / 2.12, (halfW * 2 * 0.86) / 2.1));
-    return [yb + 0.92 * sc, sc];
+    const [below, above, wide] = fruit.span; // the mandarin goes from 0.92 below its centre (body) to 1.2 above it (leaf)
+    const sc = Math.max(0.45, Math.min(layout[1], (yt - yb) / (below + above), (halfW * 2 * 0.86) / wide));
+    return [yb + below * sc, sc];
   }
   const targetY = () => { const f = fit(); return f ? f[0] : layout[0]; };
   const targetS = () => { const f = fit(); return f ? f[1] : layout[1]; };
@@ -774,11 +876,11 @@ export function createScene(THREE, canvas) {
   }
 
   function frame(now) {
-    acc += Math.min((now - last) / 1000, 0.1); last = now;
+    acc += clamp((now - last) / 1000, 0, 0.1); last = now; // (the first frame's clock can start a little before `last`)
     let moving = Math.abs(sqS.v) + Math.abs(yawS.v) + Math.abs(pitchS.v) + Math.abs(rollS.v) + Math.abs(gxS.v) + Math.abs(gyS.v) + Math.abs(leafS.v);
     for (const s of PA) moving += Math.abs(s.v) + Math.abs(s.x);
     for (const s of PB) moving += Math.abs(s.v) + Math.abs(s.x);
-    const busy = grabbing || moving > 0.02 || hovered || running || music || mood || t - lastMove < 1.5 || burst > 0.02 || blinkT >= 0 || hopT >= 0 || spinT >= 0 ||
+    const busy = grabbing || morphing || moving > 0.02 || hovered || running || music || mood || t - lastMove < 1.5 || burst > 0.02 || blinkT >= 0 || hopT >= 0 || spinT >= 0 ||
       t < dizzyUntil || t < happyUntil || t < surpriseUntil || t < grumpyUntil || t < owUntil || yawnT >= 0 || petT > 0 || Math.abs(lr - layout[2]) > 0.01 || Math.abs(ly - targetY()) > 0.01 || Math.abs(ls - targetS()) > 0.01;
     if (!busy && acc < 1 / 30) return;
     const dt = Math.min(acc, 0.05); acc = 0; t += dt;
@@ -789,10 +891,16 @@ export function createScene(THREE, canvas) {
     shownP = lerp(shownP, progress, 1 - Math.exp(-dt * 8));
     burst *= Math.exp(-dt * 2.2);
     accent.lerp(accentTarget, k * 0.6); hot.lerp(hotTarget, k * 0.6);
+    if (morphing) { // turning into another fruit
+      const to = GENES[who], u = step(morph, 1, 110, 13, dt);
+      if (Math.abs(u - 1) < 1e-3 && Math.abs(morph.v) < 0.01) morphing = false;
+      for (const key in fruit) { const w = !morphing ? 1 : BOUNCY.has(key) ? u : clamp(u, 0, 1); for (let i = 0; i < to[key].length; i++) fruit[key][i] = lerp(from[key][i], to[key][i], w); }
+      wear();
+    }
 
     rig.position.y = ly + Math.sin(t * 1.2) * 0.025 * m;
     rig.scale.setScalar(ls);
-    halo.position.y = ly; halo.scale.setScalar(ls * 0.76);
+    halo.position.y = ly; halo.scale.setScalar(ls * 0.76 * fruit.ring[0]);
 
     // ----- Cursor speed: from timed pointer events, fading out once they stop (same at any frame rate)
     if (now / 1000 - ptrAt > 0.05) { const f = Math.exp(-dt / 0.06); pvx *= f; pvy *= f; }
@@ -991,8 +1099,12 @@ export function createScene(THREE, canvas) {
 
     // ----- Leaf: secondary motion trailing turns, hops and squishes
     const leafA = step(leafS, -yawS.v * 0.09 - sqS.v * 0.05 - (hopT >= 0 ? 0.25 : 0), 55, 4.5, dt);
-    leafPivot.rotation.z = clamp(leafA, -0.7, 0.7) * m + Math.sin(t * 1.7) * 0.04 * m;
-    leafPivot.rotation.x = clamp(-pitchS.v * 0.05, -0.4, 0.4);
+    for (const c of tops) {
+      const on = c.id === who ? 1 : 0;
+      if (Math.abs(c.pop.x - on) > 1e-3 || Math.abs(c.pop.v) > 1e-3) step(c.pop, on, on ? 260 : 700, on ? 15 : 50, dt); // springs up, folds away
+      c.obj.visible = c.pop.x > 0.02; c.obj.scale.setScalar(Math.max(0.02, c.pop.x));
+      if (c.obj.visible) c.sway(clamp(leafA, -0.7, 0.7) * m + Math.sin(t * 1.7) * 0.04 * m, clamp(-pitchS.v * 0.05, -0.4, 0.4));
+    }
 
     ringUniforms.uP.value = shownP; ringUniforms.uOn.value = lr;
     const ang = Math.PI / 2 - shownP * Math.PI * 2;
@@ -1034,7 +1146,7 @@ export function createScene(THREE, canvas) {
   let warned = 0;
   const report = (what) => { if (warned++ < 5) console.warn('Mandarinni: reset mascot ' + what); };
   const SPRINGS = [['brow tilt', tiltS, 0], ['smile curve', curveS, 1], ['lean', leanS, 0], ['convergence', convS, 0], ['squash', sqS, 0], ['leaf', leafS, 0], ['yaw', yawS, 0], ['pitch', pitchS, 0], ['roll', rollS, 0], ['gaze', gxS, 0], ['gaze', gyS, 0],
-    ['lid', lidLS, 1], ['lid', lidRS, 1], ['pupil', pupilS, 1], ['brow', upS, 0], ['brow', upLS, 0], ['brow', upRS, 0], ['mouth', openS, 0], ['smile', wideS, 0], ['mouth shift', shiftS, 0], ['mouth turn', twistS, 0], ['smirk', smirkS, 0]];
+    ['lid', lidLS, 1], ['lid', lidRS, 1], ['pupil', pupilS, 1], ['brow', upS, 0], ['brow', upLS, 0], ['brow', upRS, 0], ['mouth', openS, 0], ['smile', wideS, 0], ['mouth shift', shiftS, 0], ['mouth turn', twistS, 0], ['smirk', smirkS, 0], ['body', morph, 1]];
   function healPulls() {
     report('stretch');
     for (const s of [...PA, ...PB]) s.x = s.v = s.T = 0;
@@ -1044,6 +1156,7 @@ export function createScene(THREE, canvas) {
     if (![...PA, ...PB].every((s) => ok(s.x, s.v, s.T)) || !ok(dragW.x, dragW.y, dragW.z)) { healPulls(); dragW.set(0, 0, 0); }
     for (const [name, s, r] of SPRINGS) if (!ok(s.x, s.v, s.T)) { report(name); s.x = s.T = r; s.v = 0; }
     for (const f of feats) if (!ok(f.pop.x, f.pop.v, f.pop.T)) { report('face'); f.pop.x = f.pop.T = f.on ? 1 : 0; f.pop.v = 0; }
+    for (const c of tops) if (!ok(c.pop.x, c.pop.v, c.pop.T)) { report('leaf'); c.pop.x = c.pop.T = c.id === who ? 1 : 0; c.pop.v = 0; }
     if (!ok(spinAngle)) { report('spin'); spinAngle = 0; spinT = -1; squish.rotation.y = 0; }
     if (!ok(px, py, pvx, pvy)) { report('pointer'); px = py = pvx = pvy = 0; }
     if (!ok(head.position.y)) { report('hop'); hopT = -1; head.position.y = 0; }
@@ -1060,8 +1173,9 @@ export function createScene(THREE, canvas) {
   function poke(at) {
     pokes = pokes.filter((x) => t - x < 2.5); pokes.push(t);
     if (pokes.length >= 4) { grumpyUntil = t + 1.8; pokes = []; mood = null; kick(1.2); return; }
-    if (at.y > 0.55) { owUntil = t + 0.45; leafS.v += (at.x >= 0 ? -1 : 1) * 9; kick(1.8); play('leaf'); }   // the leaf: "ow", then looks up at it
-    else if (Math.abs(at.x) > 0.5 && at.y < 0.2) { happyUntil = t + 0.9; rollS.v += (at.x > 0 ? 1 : -1) * 2.5; blush = 1; kick(2); } // a cheek: blushes
+    const x = at.x / fruit.radii[0], y = at.y / fruit.radii[1];
+    if (y > 0.61) { owUntil = t + 0.45; leafS.v += (x >= 0 ? -1 : 1) * 9; kick(1.8); play('leaf'); }   // the leaf: "ow", then looks up at it
+    else if (Math.abs(x) > 0.49 && y < 0.22) { happyUntil = t + 0.9; rollS.v += (x > 0 ? 1 : -1) * 2.5; blush = 1; kick(2); } // a cheek: blushes
     else { happyUntil = t + 0.75; kick(3.2); play('giggle'); } // the face: boop! a giggle
   }
   // Any input wakes it; waking from a doze is a little startling
@@ -1075,7 +1189,18 @@ export function createScene(THREE, canvas) {
     kick(1.5); note();
   });
   document.documentElement.addEventListener('pointerleave', () => { hovered = false; lastMove = t - 4; });
+  const tint = () => { const [a, h] = CHARACTERS[who].accent[phaseIdx] || CHARACTERS[who].accent[0]; accentTarget.set(a); hotTarget.set(h); };
   return {
+    // Change body: it jumps, spins once and lands as the other fruit (with reduced motion it only changes shape)
+    setCharacter(id) {
+      if (!isCharacter(id) || id === who) return;
+      who = id; from = copyOf(fruit); Object.assign(morph, { x: 0, v: 0, T: 0 }); morphing = true; tint(); note();
+      mood = null; grumpyUntil = owUntil = surpriseUntil = 0; happyUntil = t + 1.5; blinkAt = t + 1.5;
+      if (reduce) return;
+      if (spinT < 0) { spinT = 0; spinDur = 0.85; }
+      if (hopT < 0) hopT = 0;
+      burst = Math.max(burst, 0.55);
+    },
     setProgress(p, secondsLeft) { progress = Math.min(1, Math.max(0, p)); if (Number.isFinite(secondsLeft)) left = secondsLeft; },
     setRunning(r) {
       if (r === running) return;
@@ -1083,7 +1208,7 @@ export function createScene(THREE, canvas) {
       if (r) { if (phaseIdx === 0) play('determined'); else { play('relief'); kick(1); } }
       running = r;
     },
-    setPhase(i) { phaseIdx = i | 0; const col = PHASE[i] || PHASE[0]; accentTarget.set(col[0]); hotTarget.set(col[1]); kick(1.2); blinkAt = t; },
+    setPhase(i) { phaseIdx = i | 0; tint(); kick(1.2); blinkAt = t; },
     setLayout(name) { layout = LAYOUT[name] || LAYOUT.timer; },
     // Free space for the mascot, as client pixels: the bottom of what is above it and the top of what is below
     setBand(topPx, bottomPx) {
@@ -1105,7 +1230,7 @@ export function createScene(THREE, canvas) {
       px = x; py = y; lastMove = t; note();
     },
     burst() { burst = 1; spinT = 0; spinDur = 1.1; hopT = 0; happyUntil = t + 1.8; kick(1.5); play('proud'); },
-    setMusic(on) { music = on; if (on) { happyUntil = t + 1; kick(1.5); } else { ohUntil = t + 0.7; } note(); },
+    setMusic(on) { if (on === music) return; music = on; if (on) { happyUntil = t + 1; kick(1.5); } else { ohUntil = t + 0.7; } note(); },
     hop() { hopT = 0; },
     react() { happyUntil = t + 0.9; kick(3); note(); },
     // Play one of the named expressions (wink, skeptic, worried, determined, relief, proud, shy, think,

@@ -5,13 +5,16 @@
 @font-face{font-family:'Outfit';src:url(../assets/fonts/outfit.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 @property --accent{syntax:'<color>';inherits:true;initial-value:#ff9a3c}
 @property --hot{syntax:'<color>';inherits:true;initial-value:#ff4f5e}
-:root{--hot:#ff4f5e;--citrus:var(--accent);transition:--accent 1.4s ease,--hot 1.4s ease;--cream:#fbf1e4;--dim:rgba(251,241,228,.72);--faint:rgba(251,241,228,.08);--accent:#ff9a3c;--deep:#e0681a;
+@property --fruit{syntax:'<color>';inherits:true;initial-value:#ff9a3c}
+/* --accent and --hot follow the character and the phase, --fruit is the character's own colour (app/characters.js) */
+:root{--hot:#ff4f5e;--fruit:#ff9a3c;--citrus:var(--accent);transition:--accent 1.1s ease,--hot 1.1s ease,--fruit 1.1s ease;--cream:#fbf1e4;--dim:rgba(251,241,228,.72);--faint:rgba(251,241,228,.08);--accent:#ff9a3c;--deep:#e0681a;
   --serif:'Caveat','Segoe Print',cursive;--script:'Sacramento','Segoe Script',cursive;--sans:'Outfit',system-ui,sans-serif;
   --ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1);--r:22px}
+:root.still{transition:none}
 *{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none}
 html,body{height:100%;overflow:hidden;color:var(--cream);font-family:var(--sans);background:#120b07}
 body.desktop{background:transparent;border-radius:var(--r)}
-#root{position:fixed;inset:0;border-radius:inherit;overflow:hidden}
+#root{position:fixed;inset:0;border-radius:inherit;overflow:hidden;overflow:clip} /* clip: nothing may scroll it, not even focus moving to something off screen */
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2.5px solid var(--accent);outline-offset:3px}
 kbd{font:600 11px var(--sans);opacity:.8;margin-left:6px;padding:2px 5px;border-radius:5px;background:rgba(0,0,0,.12)}
@@ -28,10 +31,10 @@ body.desktop .glass{box-shadow:inset 0 0 0 1px rgba(255,214,160,.1),inset 0 1px 
 .aurora i:first-child{left:-25vmax;top:-35vmax;background:radial-gradient(closest-side,rgba(236,226,210,.10),transparent);animation:driftA 26s ease-in-out infinite alternate}
 .aurora i:last-child{right:-35vmax;bottom:-45vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 28%,transparent),transparent);animation:driftB 32s ease-in-out infinite alternate}
 body.running .aurora i{opacity:.7}
-/* Simplified backdrop: one soft warm field behind the avatar, nothing else moving */
+/* Simplified backdrop: one soft field behind the avatar in its own colour, nothing else moving */
 .aurora i:last-child,.giant,.rain{display:none}
 .aurora i:first-child{left:50%;top:42%;width:110vmin;height:110vmin;margin:-55vmin 0 0 -55vmin;opacity:.9;animation:none;
-  background:radial-gradient(closest-side,rgba(120,70,40,.35),rgba(60,40,30,.12) 55%,transparent)}
+  --glow:color-mix(in srgb,var(--fruit) 40%,#1f1612);background:radial-gradient(closest-side,color-mix(in srgb,var(--glow) 35%,transparent),color-mix(in srgb,var(--glow) 10%,transparent) 55%,transparent)}
 @keyframes driftA{to{transform:translate(18vmax,14vmax) scale(1.15)}}
 @keyframes driftB{to{transform:translate(-16vmax,-10vmax) scale(.9)}}
 /* Lofi: rain sliding down the glass (one tiled SVG moved with transform) and a soft vignette */
@@ -68,11 +71,10 @@ body:has(#welcome.hidden) .brand{opacity:1}
 .icon.on svg{stroke:var(--accent);fill:color-mix(in srgb,var(--accent) 28%,transparent)}
 
 .view{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;padding:56px 24px 24px;
-  transition:opacity .8s var(--ease),transform .9s var(--ease),filter .8s var(--ease)}
-.view.hidden{opacity:0;transform:scale(1.06);filter:blur(16px);pointer-events:none}
+  transition:opacity .8s var(--ease),transform .9s var(--ease),filter .8s var(--ease),visibility 0s}
+.view.hidden{opacity:0;transform:scale(1.06);filter:blur(16px);pointer-events:none;visibility:hidden;transition-delay:0s,0s,0s,.8s}
 #welcome.hidden{transform:scale(.92) translateY(-30px)}
 
-#welcome{justify-content:flex-end;padding-bottom:9vh}
 /* Welcome: a handwritten greeting that writes itself, Apple-hello style, cycling languages */
 #hello{width:min(560px,84vw,68vh);height:auto;overflow:visible;margin-bottom:-1vh}
 #hello text{font-family:var(--script);font-size:250px;fill:url(#hello-grad);fill-opacity:0;stroke:url(#hello-grad);stroke-width:1.4;stroke-dasharray:1400;stroke-dashoffset:1400;stroke-linecap:round}
@@ -86,7 +88,8 @@ body:has(#welcome.hidden) .brand{opacity:1}
 @keyframes fadeOut{to{opacity:0;filter:blur(6px);transform:translateY(-8px)}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none;filter:none}}
 .tag{font:400 clamp(22px,3.2vh,30px) var(--serif);color:var(--dim);margin-top:0;text-align:center;text-wrap:balance;max-width:min(520px,88vw);opacity:0;animation:rise 1s 1.1s var(--ease) forwards}
-.cta{margin-top:32px;padding:16px 32px;border-radius:999px;font-weight:600;font-size:15px;color:#2a1400;
+.start{display:flex;flex-direction:column;align-items:center}
+.cta{margin-top:24px;padding:16px 32px;border-radius:999px;font-weight:600;font-size:15px;color:#2a1400;
   background:var(--citrus);box-shadow:inset 0 1px 0 rgba(255,255,255,.55);
   opacity:0;animation:rise 1s 1.35s var(--ease) forwards;transition:transform .4s var(--spring),box-shadow .3s}
 .cta:hover{transform:translateY(-2px) scale(1.04)}.cta:active{transform:scale(.96)}
@@ -140,14 +143,31 @@ body:has(#welcome.hidden) .brand{opacity:1}
 /* Settings: clean and minimal, big targets, almost no colour */
 .scrim{position:absolute;inset:0;z-index:7;background:rgba(6,5,5,.55);opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
 body.sheet-open .scrim{opacity:1;pointer-events:auto}
-.sheet{position:absolute;left:12px;right:12px;bottom:12px;z-index:8;max-width:440px;margin:0 auto;padding:24px;border-radius:26px;
+.sheet{position:absolute;left:12px;right:12px;bottom:12px;z-index:8;max-width:440px;margin:0 auto;padding:24px 24px 0;border-radius:26px;
   background:#1b1a19;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 24px 60px -20px rgba(0,0,0,.8);
-  transform:translateY(calc(100% + 24px));opacity:0;transition:transform .5s var(--spring),opacity .3s;max-height:calc(100% - 24px);overflow:auto;scrollbar-width:none}
-.sheet.open{transform:none;opacity:1}
+  transform:translateY(calc(100% + 24px));opacity:0;visibility:hidden;transition:transform .5s var(--spring),opacity .3s,visibility 0s .4s;max-height:calc(100% - 24px);overflow:auto;scrollbar-width:none}
+.sheet.open{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+/* With room to spare it opens at the side, so you can watch the character change while you pick */
+@media (min-width:1240px){
+  .sheet{left:auto;right:16px;bottom:16px;width:424px;margin:0;transform:translateX(calc(100% + 32px))}
+  .scrim{background:linear-gradient(90deg,rgba(6,5,5,.1),rgba(6,5,5,.6))}
+}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .sheet h2{font:600 22px var(--sans);letter-spacing:-.01em}
 .close{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.06)}
 .close svg{width:16px;height:16px}
+/* Character picker: cards with names in settings, small round ones on the welcome screen */
+.buddies{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.buddy{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 8px 9px;border-radius:16px;font:500 13px var(--sans);color:var(--dim);
+  background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);transition:background .25s,box-shadow .25s,color .25s,opacity .25s}
+.buddy .avatar{display:block;width:54px;height:54px;transition:transform .45s var(--spring)}
+.buddy:hover{background:rgba(255,255,255,.07);color:var(--cream)}
+.buddy:hover .avatar{transform:translateY(-2px) rotate(-5deg)}.buddy:active .avatar{transform:scale(.9)}
+.buddy[aria-checked=true]{color:var(--cream);background:color-mix(in srgb,var(--fruit) 13%,transparent);box-shadow:inset 0 0 0 1.5px var(--fruit)}
+.buddies.small{display:flex;gap:10px;margin:14px 0 0;opacity:0;animation:rise 1s 1.22s var(--ease) forwards}
+.buddies.small .buddy{width:52px;height:52px;padding:0;justify-content:center;border-radius:50%}
+.buddies.small .buddy:not([aria-checked=true]):not(:hover){opacity:.62}
+.buddies.small .avatar{width:38px;height:38px}.buddies.small span{display:none}
 .presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .preset{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;min-height:60px;justify-content:center;border-radius:16px;
   font:500 15px var(--sans);color:var(--cream);background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);transition:background .2s,box-shadow .2s}
@@ -155,7 +175,7 @@ body.sheet-open .scrim{opacity:1;pointer-events:auto}
 .preset:hover{background:rgba(255,255,255,.07)}
 .preset.on{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(242,232,218,.7)}
 .durs{display:flex;flex-direction:column;border-radius:18px;background:rgba(255,255,255,.03)}
-.dur{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:0 8px 0 16px}
+.dur{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:0 8px 0 16px}
 .dur+.dur{border-top:1px solid rgba(255,255,255,.05)}
 .nm{font:500 17px var(--sans)}
 .step{display:flex;align-items:center;gap:6px}
@@ -165,90 +185,148 @@ body.sheet-open .scrim{opacity:1;pointer-events:auto}
 .step output::after{content:" min";font-size:13px;color:var(--dim)}
 .step output.bump{animation:bump .3s var(--spring)}
 @keyframes bump{40%{transform:scale(1.12)}}
-.sum{font-size:13px;color:var(--dim);margin:12px 4px 0}
-.save{display:block;width:100%;height:54px;margin-top:20px;border-radius:16px;font:600 16px var(--sans);color:#141312;background:var(--cream);transition:transform .2s var(--spring),opacity .2s}
+.sum{font-size:13px;color:var(--dim);margin:12px 4px 10px}
+/* Save and the user count stay in reach while the rest scrolls behind them on short screens */
+.sheet-foot{position:sticky;bottom:0;z-index:1;margin:0 -24px;padding:20px 24px 22px;background:linear-gradient(transparent,#1b1a19 18px)}
+.save{display:block;width:100%;height:54px;border-radius:16px;font:600 16px var(--sans);color:#141312;background:var(--cream);transition:transform .2s var(--spring),opacity .2s}
 .save:hover{opacity:.92}.save:active{transform:scale(.98)}
 input{font:300 26px var(--sans);color:var(--cream);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;width:100%;-webkit-user-select:text;user-select:text}
 .ghost{padding:10px 16px;border-radius:999px;color:var(--dim)}.ghost:hover{color:var(--cream);background:rgba(255,255,255,.06)}
 
-/* Lofi radio: floating player + scrolling credits */
+/* Music player: the video in a sleeve, with a record that slides out and spins while it plays. The label on the
+   record is a slice of your character. Minimized, it folds into a pill that keeps a small live video (YouTube
+   doesn't allow hidden playback). Everything is placed by hand so the two sizes morph into each other. */
 .lofi-btn{position:relative}
-.lofi-btn .eq{position:absolute;right:4px;bottom:4px;display:none;gap:1px;align-items:flex-end;height:7px}
-.lofi-btn .eq i{width:2px;background:var(--accent);border-radius:1px;animation:eq .9s ease-in-out infinite}
-.lofi-btn .eq i:nth-child(2){animation-delay:-.3s}.lofi-btn .eq i:nth-child(3){animation-delay:-.6s}
+.eq{display:none;gap:1.5px;align-items:flex-end;height:9px}
+.eq i{width:2px;height:9px;border-radius:1px;background:currentColor;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
+.lofi-btn.on .eq{display:inline-flex}
+body.lofi-loading .eq i,body.lofi-paused .eq i{animation-play-state:paused}
+@keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 
-body.lofi-loading .lofi-btn .eq i{animation-play-state:paused;height:2px}
-@keyframes eq{0%,100%{height:2px}50%{height:7px}}
-.lofi-card{position:absolute;left:14px;bottom:44px;z-index:5;width:212px;padding:8px;border-radius:20px;display:flex;flex-direction:column;gap:8px;
-  opacity:0;transform:translateY(16px) scale(.96);pointer-events:none;transition:opacity .5s var(--ease),transform .6s var(--spring)}
-body.lofi .lofi-card{opacity:1;transform:none;pointer-events:auto}
-.lofi-frame{position:relative;width:196px;height:110px;border-radius:13px;overflow:hidden;background:#000}
-.lofi-frame iframe,.lofi-frame>div{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
-.lofi-meta{display:flex;flex-direction:column;gap:1px;padding:0 4px;min-width:0}
-.lofi-meta b{font:600 17px/1.15 var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lofi-meta span{font-size:12px;color:var(--dim)}
-.lofi-actions{display:flex;gap:6px;padding:0 2px 2px}
-.chip{flex:1;padding:7px 10px;border-radius:999px;font:500 12px var(--sans);background:var(--citrus);color:#2a1400}
-.chip.ghosty{background:rgba(255,255,255,.07);color:var(--cream)}
-.chip:hover{filter:brightness(1.08)}
-.credits{position:absolute;left:0;right:0;bottom:0;height:30px;z-index:5;overflow:hidden;display:flex;align-items:center;pointer-events:none;
-  border-top:1px solid rgba(255,222,186,.08);background:linear-gradient(90deg,rgba(14,8,6,.0),rgba(14,8,6,.55) 12%,rgba(14,8,6,.55) 88%,rgba(14,8,6,0));
-  opacity:0;transform:translateY(100%);transition:opacity .5s,transform .6s var(--ease);
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
-body.lofi .credits{opacity:1;transform:none}
-.credits .track{display:flex;white-space:nowrap;will-change:transform;animation:marquee 38s linear infinite}
-.credits span{font:500 17px var(--serif);color:var(--dim);padding-right:2em;letter-spacing:.01em}
-.credits span::first-letter{color:var(--accent)}
-body.lofi .dock{padding-bottom:22px}
-body.lofi #welcome{padding-bottom:calc(9vh + 24px)}
-@media (max-width:560px){
-  .lofi-card{left:12px;right:12px;width:auto;bottom:38px;flex-direction:row;align-items:center;padding:6px;gap:10px;border-radius:18px}
-  .lofi-frame{width:96px;height:54px;flex:none;border-radius:12px}
-  .lofi-meta{flex:1;padding:0}
-  .lofi-actions{flex-direction:column;gap:4px;padding:0}
-  .chip{padding:6px 12px;font-size:12px}
-  body.lofi .dock{padding-bottom:88px}
-  body.lofi .stage{transform:translateY(-14px)}
+.player{--k:.58;--r:14px;--w:296px;--h:282px;--t:.5s var(--ease);position:absolute;left:16px;bottom:16px;z-index:5;width:var(--w);height:var(--h);border-radius:24px;overflow:hidden;
+  background:rgba(24,22,21,.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  box-shadow:inset 0 0 0 1px rgba(255,240,220,.09),inset 0 1px 0 rgba(255,240,220,.1),0 18px 50px -18px rgba(0,0,0,.7);
+  opacity:0;visibility:hidden;transform:translateY(20px) scale(.96);transform-origin:20% 100%;
+  transition:opacity .35s,visibility 0s .35s,transform .5s var(--spring),width var(--t),height var(--t),border-radius var(--t),bottom var(--t)}
+body.lofi .player{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.player>*{position:absolute;transition:left var(--t),right var(--t),top var(--t),width var(--t),height var(--t),opacity .3s,visibility 0s}
+.player::before{content:"";position:absolute;left:-20%;top:-30%;width:120%;height:90%;pointer-events:none;opacity:.55;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--fruit) 30%,transparent),transparent)}
+.pl-kind{left:16px;top:11px;height:30px;display:flex;align-items:center;gap:8px;font:600 21px/1 var(--serif);color:var(--cream)}
+.pl-kind em{font:600 10px/1 var(--sans);letter-spacing:.06em;color:var(--accent);padding:3px 6px;border-radius:99px;box-shadow:inset 0 0 0 1px currentColor}
+.pl-kind em[hidden]{display:none}
+.pl-btn{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:var(--dim);transition:background .2s,color .2s,transform .3s var(--spring)}
+.pl-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pl-btn:hover{background:rgba(255,255,255,.09);color:var(--cream)}.pl-btn:active{transform:scale(.88)}
+.pl-size{right:44px;top:10px}.pl-size svg{transition:transform var(--t)}
+.pl-stop{right:10px;top:10px}
+/* The sleeve: YouTube's frame keeps one size (at least 200px tall, as YouTube asks) and is scaled by --k to fit */
+.pl-screen{left:14px;top:50px;width:356px;height:200px;transform:scale(var(--k));transform-origin:0 0;border-radius:calc(var(--r)/var(--k));overflow:hidden;background:#000;
+  box-shadow:0 12px 40px -10px rgba(0,0,0,.8);transition:left var(--t),top var(--t),transform var(--t),border-radius var(--t)}
+.pl-screen>*{display:block;width:100%;height:100%;border:0}
+.pl-disc{left:168px;top:50px;width:116px;height:116px}
+.pl-disc>span{display:block;position:relative;width:100%;height:100%;border-radius:50%;transition:transform .8s var(--ease)}
+.pl-disc svg{display:block;width:100%;height:100%;animation:spin 3.2s linear infinite}
+.pl-disc>span::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent,rgba(255,255,255,.13) 8%,transparent 17%,transparent 50%,rgba(255,255,255,.1) 58%,transparent 67%)}
+body.lofi-loading .pl-disc>span,body.lofi-paused .pl-disc>span{transform:translateX(-52%)}
+body.lofi-loading .pl-disc svg,body.lofi-paused .pl-disc svg{animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pl-meta{left:16px;right:16px;top:177px;height:40px;min-width:0;animation:settle .6s}
+@keyframes settle{0%,45%{opacity:0}}
+@keyframes settle2{0%,45%{opacity:0}}
+.pl-title{overflow:hidden;white-space:nowrap;margin-left:-12px;padding-left:12px;font:600 14.5px/20px var(--sans);color:var(--cream)}
+.pl-title span{display:inline-block}
+.pl-title.roll{-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 16px),transparent)}
+.pl-title.roll span{animation:roll var(--time,12s) ease-in-out infinite alternate}
+@keyframes roll{0%,14%{transform:none}86%,100%{transform:translateX(var(--by))}}
+.pl-by{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12.5px;line-height:19px;color:var(--dim)}
+.pl-play{left:14px;top:226px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#2a1400;background:var(--citrus)}
+.pl-play svg{width:20px;height:20px;fill:currentColor}
+.pl-play:hover{filter:brightness(1.07)}.pl-play:active{transform:scale(.92)}
+body.lofi-loading .pl-play{animation:wait 1.2s ease-in-out infinite}
+@keyframes wait{50%{opacity:.45}}
+.pl-next{left:64px;top:231px}
+.pl-vol{left:auto;right:16px;top:231px;width:132px;height:32px;display:flex;align-items:center;gap:4px}
+.pl-vol input{--v:70%;appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:24px;padding:0;border:0;border-radius:99px;background:none;cursor:pointer}
+.pl-vol input::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cream) var(--v),rgba(255,255,255,.18) var(--v))}
+.pl-vol input::-moz-range-track{height:4px;border-radius:99px;background:linear-gradient(90deg,var(--cream) var(--v),rgba(255,255,255,.18) var(--v))}
+.pl-vol input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--cream);transition:transform .2s var(--spring)}
+.pl-vol input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--cream)}
+.pl-vol input:hover::-webkit-slider-thumb{transform:scale(1.2)}
+/* Minimized */
+body.pl-mini .player{--k:.18;--r:9px;--w:296px;--h:56px;border-radius:18px}
+body.pl-mini .player::before{opacity:.3}
+body.pl-mini .pl-kind,body.pl-mini .pl-stop,body.pl-mini .pl-next,body.pl-mini .pl-vol{opacity:0;visibility:hidden}
+body.pl-mini .pl-screen{left:10px;top:10px}
+body.pl-mini .pl-disc{left:59px;top:11px;width:34px;height:34px}
+body.pl-mini .pl-meta{left:104px;right:92px;top:9px;cursor:pointer;animation-name:settle2} /* the text fades in at its new place instead of flying there */
+body.pl-mini .pl-title{font-size:13.5px}
+body.pl-mini .pl-by{line-height:17px;font-size:12px}
+body.pl-mini .pl-play{left:212px;top:10px;width:36px;height:36px}
+body.pl-mini .pl-size{right:8px;top:12px}
+body.pl-mini .pl-size svg{transform:rotate(180deg)}
+@media (min-width:1080px){body.pl-mini .pl-where{display:none}}
+/* Narrower screens and the desktop window: a low, wide player above whatever is at the bottom, and the timer makes room */
+@media (max-width:1079px){
+  .player{--k:.382;--r:12px;--w:min(420px,calc(100vw - 24px));--h:130px;left:max(12px,calc(50vw - 210px));bottom:12px;border-radius:22px;transform-origin:50% 100%}
+  .pl-kind{top:8px}.pl-size,.pl-stop{top:7px}
+  .pl-screen{left:12px;top:42px}
+  .pl-disc{left:114px;top:43px;width:74px;height:74px}
+  .pl-meta{left:200px;right:14px;top:41px}
+  .pl-play{left:199px;top:84px;width:36px;height:36px}.pl-next{left:241px;top:86px}
+  .pl-vol{right:12px;top:86px;left:278px;width:auto}
+  body.pl-mini .player{--w:min(420px,calc(100vw - 24px));--h:56px}
+  body.pl-mini .pl-play{left:calc(100% - 84px);top:10px}
+  body{--room:130px}body.pl-mini{--room:56px}
+  body.lofi #timer{padding-bottom:calc(var(--room) + 28px)}
+  body.lofi #welcome{padding-bottom:calc(var(--room) + 30px)}
 }
+@media (max-width:1079px) and (max-height:780px){body.lofi:not(.pl-mini) .dots,body.lofi:not(.pl-mini) .count{display:none}}
+@media (max-width:430px){.pill{padding:0 11px 0 9px;gap:6px}.pill .eq{display:none!important}}
+/* Phones set the volume with their own buttons */
+@media (hover:none){.pl-vol{display:none}}
 
 .switch{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 4px;font-size:16px;color:var(--cream);border-top:1px solid rgba(255,255,255,.05)}
 .switch input{appearance:none;width:52px;height:30px;flex:none;padding:0;border-radius:99px;position:relative;cursor:pointer;transition:background .3s}
 .switch input::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--cream);transition:transform .4s var(--spring)}
 .switch input:checked{background:var(--cream)}.switch input:checked::after{background:#141312}.switch input:checked::after{transform:translateX(22px)}
 
-.no-gl .stage::before{content:"";position:absolute;width:44vh;height:44vh;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffd27a,#f07a14 70%);opacity:.8;z-index:-1}
+.no-gl .stage::before{content:"";position:absolute;width:44vh;height:44vh;border-radius:50%;background:radial-gradient(circle at 38% 32%,color-mix(in srgb,var(--fruit) 55%,#fff),var(--fruit) 70%);opacity:.8;z-index:-1}
 
 /* Reduced motion: no movement, but keep short fades so changes are still easy to follow */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.15s!important}.view.hidden{transform:none;filter:none}}
 
 .hint-start{font-size:12px;color:var(--dim);margin-top:14px;opacity:0;animation:rise 1s 1.5s var(--ease) forwards}
 
-/* Simple labelled pill for the one main extra (Lofi) */
+/* Simple labelled pill for the music buttons */
 .pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 12px;margin-right:4px;border-radius:999px;-webkit-app-region:no-drag;
   font:500 13px var(--sans);color:var(--cream);background:rgba(236,226,210,.08);box-shadow:inset 0 0 0 1px rgba(236,226,210,.18);transition:background .25s,box-shadow .25s,transform .3s var(--spring)}
 .pill svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .pill:hover{background:rgba(236,226,210,.12)}.pill:active{transform:scale(.95)}
 .pill.on{color:#1a0d00;background:var(--citrus)}
-.pill.on .eq i{background:#1a0d00}
-.lofi-btn .eq{position:static;display:none}
-.lofi-btn.on .eq{display:inline-flex}
-/* Vinyl that spins while the radio plays */
-.vinyl{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-2px;
-  background:radial-gradient(circle,var(--accent) 0 18%,#111 19% 30%,#2a2826 31% 40%,#111 41% 60%,#2a2826 61% 70%,#111 71%);animation:spin 1.8s linear infinite;animation-play-state:paused}
-body.lofi:not(.lofi-loading) .vinyl{animation-play-state:running}
-@keyframes spin{to{transform:rotate(360deg)}}
 /* Settings option rows */
 .opt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0 4px;font-size:16px;border-top:1px solid rgba(255,255,255,.05)}
 .seg{display:flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.05)}
 .seg button{min-height:38px;padding:0 13px;border-radius:999px;font:500 12px var(--sans);color:var(--dim);transition:background .25s,color .25s}
 .seg button.on{background:var(--cream);color:#141312}
-.chip.fit{flex:none;padding:7px 14px}
+.chip{padding:7px 14px;border-radius:999px;font:500 12px var(--sans);color:var(--cream);background:rgba(255,255,255,.07)}
+.chip:hover{background:rgba(255,255,255,.12)}
+/* How many people are here, at the end of settings */
+.users{display:flex;justify-content:center;gap:18px;margin:13px 0 -4px;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.users[hidden]{display:none}
+.users b{font-weight:600;color:var(--cream)}
+.users span{display:flex;align-items:center;gap:5px}
+.users i{width:7px;height:7px;margin-right:2px;border-radius:50%;background:#6fdc8c;box-shadow:0 0 0 0 rgba(111,220,140,.5);animation:here 2.4s ease-out infinite}
+@keyframes here{70%,100%{box-shadow:0 0 0 7px rgba(111,220,140,0)}}
 
 /* Minimal welcome: no marquee behind the greeting */
 body:has(#welcome:not(.hidden)) .giant{opacity:0}
 .giant{transition:opacity 1.2s}
-#welcome{justify-content:flex-end;padding-bottom:11vh;gap:6px}
+#welcome{justify-content:flex-end;padding-bottom:7.5vh;gap:6px}
 .hint-start{font:400 19px var(--serif)!important}
+/* Short, wide windows: character and start button side by side, so the mascot keeps its size */
+@media (max-height:720px) and (min-width:640px){.start{flex-direction:row;gap:22px;margin-top:16px}.start .cta,.start .buddies{margin:0}}
 
 body.grabbable{cursor:grab}
 body.grabbing,body.grabbing *{cursor:grabbing!important}

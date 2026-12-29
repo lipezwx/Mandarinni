@@ -12,10 +12,12 @@ description: |
   - Start a 25-minute session with one key, or pick 50/10, 15/3 or your own rhythm
   - Live countdown in the system tray and a small mini orb that stays on top
   - Keyboard shortcuts to start, pause, skip and open the mini orb
+  - Pick your buddy: a mandarin, a tomato or a lemon, each with its own colours
   - Lofi radio and video game music mixes, one click away
   - A seven-day chart of your finished sessions
 
-  No account and no tracking: your settings and stats stay on your computer.
+  No account needed, and your settings and stats stay on your computer. To show how many
+  people are using it, the app sends a random number, and nothing else, while it is open.
   Music streams from YouTube and needs an internet connection; the timer works offline.
 website: https://mandarinni.vercel.app/
 source-code: https://github.com/lipezwx/Mandarinni
