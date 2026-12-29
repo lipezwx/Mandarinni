@@ -100,6 +100,7 @@ export function mountLofi(ui, { slot = '#bar-right', toast = () => {}, onUnavail
     $('#pl-live').hidden = m === 'vgm';
     name($('#lofi-next'), m === 'vgm' ? 'Another mix' : 'Another station');
   }
+  function waiting() { body.classList.remove('lofi-loading'); setPaused(true); ui.emit('beat', false); }
   function setPaused(p) {
     body.classList.toggle('lofi-paused', p);
     $('#pl-play').innerHTML = p ? ICONS.play : ICONS.pause; name($('#pl-play'), p ? 'Play music' : 'Pause music');
@@ -156,8 +157,9 @@ export function mountLofi(ui, { slot = '#bar-right', toast = () => {}, onUnavail
             body.classList.remove('lofi-loading'); setPaused(false); ui.emit('beat', true);
             const d = e.target.getVideoData?.() || {};
             if (d.title) credits(d.title, d.author || (mode === 'vgm' ? VGM.by : current.by));
-          } else if (e.data === YT.PlayerState.PAUSED) { body.classList.remove('lofi-loading'); setPaused(true); ui.emit('beat', false); }
+          } else if (e.data === YT.PlayerState.PAUSED) waiting();
         },
+        onAutoplayBlocked: () => mode && waiting(), // some browsers want one more click before sound: show the play button
         onError: () => { // offline stream, removed video or embedding blocked: move on
           if (++tries > 6) { stop(); unavailable('No music is reachable right now'); return; }
           if (mode === 'vgm') { try { player.nextVideo(); } catch { startVgm(player); } } else play('lofi', pick());
@@ -176,7 +178,7 @@ export function mountLofi(ui, { slot = '#bar-right', toast = () => {}, onUnavail
 
   btns.lofi.onclick = () => toggle('lofi');
   btns.vgm.onclick = () => toggle('vgm');
-  $('#pl-play').onclick = () => { try { body.classList.contains('lofi-paused') ? player.playVideo() : player.pauseVideo(); } catch {} };
+  $('#pl-play').onclick = () => { try { player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo(); } catch {} };
   // Shuffle: another live station for lofi, a random other mix for VGM
   $('#lofi-next').onclick = () => {
     if (mode === 'vgm' && player) { try { player.playVideoAt(rnd(player.getPlaylist()?.length || VGM.size)); } catch { player.nextVideo(); } }
