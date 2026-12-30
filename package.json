@@ -1,7 +1,7 @@
 {
   "name": "mandarinni",
-  "version": "3.0.0",
-  "description": "Mandarinni: a 3D pomodoro timer. Desktop app (Electron + C++ core) and web app (PWA).",
+  "version": "3.0.1",
+  "description": "Pomodoro timer with a 3D mandarin buddy that keeps you company",
   "main": "desktop/main.js",
   "author": "lipezwx",
   "license": "MIT",
@@ -22,22 +22,24 @@
     "three": "^0.170.0"
   },
   "devDependencies": {
-    "@electron/rebuild": "^3.7.0",
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.0",
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "node-addon-api": "^8.0.0",
-    "node-gyp": "^10.0.0"
+    "node-gyp": "^13.2.0"
   },
   "build": {
     "appId": "io.github.lipezwx.Mandarinni",
     "productName": "Mandarinni",
     "directories": {
-      "app": "."
+      "app": ".",
+      "buildResources": "packaging/resources"
     },
     "files": [
       "desktop/**",
       "app/**",
       "assets/**",
+      "!assets/about{,/**/*}",
       "build/Release/*.node",
       "node_modules/three/build/three.module.min.js",
       "!node_modules/three/src{,/**/*}",
@@ -49,7 +51,28 @@
     ],
     "icon": "assets/icon-1024.png",
     "win": {
-      "target": "nsis"
+      "target": [
+        "nsis",
+        "appx"
+      ]
+    },
+    "nsis": {
+      "artifactName": "mandarinni-setup-${version}-${arch}.${ext}",
+      "uninstallDisplayName": "Mandarinni"
+    },
+    "appx": {
+      "artifactName": "mandarinni-store-${arch}.${ext}",
+      "applicationId": "Mandarinni",
+      "displayName": "Mandarinni",
+      "identityName": "RainingCompany.Mandarinni",
+      "publisher": "CN=RainingCompanyTest",
+      "publisherDisplayName": "Raining Company",
+      "backgroundColor": "#120b07",
+      "languages": [
+        "en-US"
+      ],
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0"
     },
     "mac": {
       "target": "dmg",
@@ -68,10 +91,12 @@
       "description": "Pomodoro timer with a 3D mandarin buddy",
       "maintainer": "lipezwx <132392757+lipezwx@users.noreply.github.com>",
       "desktop": {
-        "Name": "Mandarinni",
-        "GenericName": "Pomodoro Timer",
-        "Keywords": "pomodoro;timer;focus;productivity;study;lofi;",
-        "StartupWMClass": "mandarinni"
+        "entry": {
+          "Name": "Mandarinni",
+          "GenericName": "Pomodoro Timer",
+          "Keywords": "pomodoro;timer;focus;productivity;study;lofi;",
+          "StartupWMClass": "mandarinni"
+        }
       }
     },
     "deb": {

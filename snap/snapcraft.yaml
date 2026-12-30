@@ -2,7 +2,7 @@
 # (dist/linux-unpacked), then this file wraps that folder into a strict snap.
 name: mandarinni
 title: Mandarinni
-version: '3.0.0' # CI sets this from package.json
+version: '3.0.1' # CI sets this from package.json
 summary: Pomodoro timer with a 3D mandarin buddy
 description: |
   Mandarinni gives your focus sessions a face: a small, glossy 3D mandarin that

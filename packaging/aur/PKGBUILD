@@ -2,7 +2,7 @@
 pkgname=mandarinni-bin
 _pkgname=mandarinni
 _appid=io.github.lipezwx.Mandarinni
-pkgver=3.0.0
+pkgver=3.0.1
 pkgrel=1
 pkgdesc='Pomodoro timer with a 3D mandarin buddy'
 arch=('x86_64' 'aarch64')
@@ -12,9 +12,9 @@ depends=('alsa-lib' 'gtk3' 'hicolor-icon-theme' 'libxkbcommon' 'mesa' 'nss')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 options=('!strip' '!debug')
-source=("$_pkgname-$pkgver-src.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-source_x86_64=("$url/releases/download/v$pkgver/$_pkgname-$pkgver-x64.tar.gz")
-source_aarch64=("$url/releases/download/v$pkgver/$_pkgname-$pkgver-arm64.tar.gz")
+source=("$_pkgname-$pkgver-src.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
+source_x86_64=("$url/releases/download/$pkgver/$_pkgname-$pkgver-x64.tar.gz")
+source_aarch64=("$url/releases/download/$pkgver/$_pkgname-$pkgver-arm64.tar.gz")
 # Filled in by updpkgsums (pacman-contrib) once the release exists
 sha256sums=('SKIP')
 sha256sums_x86_64=('SKIP')

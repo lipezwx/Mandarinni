@@ -15,9 +15,9 @@ let win, tray, core, poll, mini = false, last = null, lofiOn = false;
 
 // ---------- Launch at login
 // Electron's login item API does nothing on Linux, so write an XDG autostart entry there.
-// Flatpak and Snap keep the app out of ~/.config/autostart, so the option is hidden in them.
+// Flatpak, Snap and the Microsoft Store package can't change that from inside, so the option is hidden in them.
 const linuxSandbox = isLinux && !!(process.env.FLATPAK_ID || process.env.SNAP);
-const canAutostart = () => !isLinux || (app.isPackaged && !linuxSandbox);
+const canAutostart = () => !process.windowsStore && (!isLinux || (app.isPackaged && !linuxSandbox));
 const autostartFile = () => path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath('home'), '.config'),
   'autostart', 'io.github.lipezwx.Mandarinni.desktop');
 function getOpenAtLogin() {

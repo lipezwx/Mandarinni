@@ -60,7 +60,7 @@ Choose the mandarin, the tomato or the lemon on the first screen, in settings or
 
 | | Web app | Desktop app |
 |---|---|---|
-| Get it | [Open it](https://mandarinni.vercel.app/), or install it from the browser | Build it for Windows, macOS or Linux ([how](#desktop-app)) |
+| Get it | [Open it](https://mandarinni.vercel.app/), or install it from the browser | [Download](https://github.com/lipezwx/Mandarinni/releases/latest) for Windows and Linux, or [build it](#desktop-app) for macOS |
 | Extras | Intentions log, background sounds, fullscreen, shareable rhythm link | Tray countdown, mini orb, always on top, global shortcuts, launch at login, 7-day chart |
 | Timer | JavaScript | C++ core on a monotonic clock, JavaScript fallback |
 
@@ -78,6 +78,13 @@ Choose the mandarin, the tomato or the lemon on the first screen, in settings or
 | `F` | `Ctrl/Cmd+Alt+M` | Fullscreen / mini orb |
 
 ## Desktop app
+
+**[Download the latest release](https://github.com/lipezwx/Mandarinni/releases/latest)**
+
+- **Windows 10 and 11:** `mandarinni-setup-…-x64.exe`. If SmartScreen warns, choose *More info*, then *Run anyway*: the installer isn't signed yet.
+- **Linux:** the `.AppImage` runs anywhere (`chmod +x` it first), the `.deb` is for Debian, Ubuntu and Mint. Both come for x64 and arm64.
+
+Or build it yourself, on any system including macOS:
 
 ```
 npm install     # builds the C++ timer core (falls back to JavaScript without a toolchain)

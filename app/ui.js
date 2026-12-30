@@ -114,7 +114,8 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   // The mascot dances while music plays: 'lofi' is the music being on or off, 'beat' is it being paused or resumed
   listeners.lofi = [(on) => sc('setMusic', on)]; listeners.beat = [(on) => sc('setMusic', on)];
   const timer = $('#timer');
-  let st = null, stamp = 0, lastPhase = -1, lastStr = '';
+  let st = null, stamp = 0, lastPhase = -1, lastStr = '', lastTitle = '';
+  const pageTitle = document.title;
 
   // ---------- Character: which fruit the mascot is, and the accent colours that come with it. The accent also
   // follows the phase (focus, short break, long break); --fruit is always the character's own colour.
@@ -316,8 +317,9 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
       if (str !== lastStr) {
         lastStr = str;
         setDigits(str.length > 4 ? str.slice(-4) : str);
-        document.title = `${str.slice(0, -2)}:${str.slice(-2)} · Mandarinni`;
       }
+      const title = st.running || left < st.total ? `${str.slice(0, -2)}:${str.slice(-2)} · Mandarinni` : pageTitle;
+      if (title !== lastTitle) document.title = lastTitle = title; // the countdown only while there is one
     }
     requestAnimationFrame(frame);
   })();
