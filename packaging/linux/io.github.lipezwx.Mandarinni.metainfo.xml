@@ -55,20 +55,25 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/v3.0.0/docs/screenshots/linux/timer.png</image>
+      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/3.0.0/docs/screenshots/linux/timer.png</image>
       <caption>A focus session with the mandarin and the countdown</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/v3.0.0/docs/screenshots/linux/settings.png</image>
+      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/3.0.0/docs/screenshots/linux/settings.png</image>
       <caption>Settings with your own rhythm and a seven-day chart</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/v3.0.0/docs/screenshots/linux/mini.png</image>
+      <image>https://raw.githubusercontent.com/lipezwx/Mandarinni/3.0.0/docs/screenshots/linux/mini.png</image>
       <caption>The mini orb, which stays on top of other windows</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="3.0.1" date="2026-12-29">
+      <description>
+        <p>Current Electron, with its security fixes, and clean rounded corners on Linux. The packages are now on the release page.</p>
+      </description>
+    </release>
     <release version="3.0.0" date="2026-12-14">
       <description>
         <p>First release for Linux, on x64 and arm64.</p>

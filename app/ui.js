@@ -106,7 +106,8 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   const emit = (e, d) => (listeners[e] || []).forEach((f) => f(d));
   listeners.lofi = [(on) => sc('setMusic', on)];
   const timer = $('#timer');
-  let st = null, stamp = 0, lastPhase = -1, lastStr = '';
+  let st = null, stamp = 0, lastPhase = -1, lastStr = '', lastTitle = '';
+  const pageTitle = document.title;
 
   const digits = $$('#time .d');
   function setDigits(str) {
@@ -276,8 +277,9 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
       if (str !== lastStr) {
         lastStr = str;
         setDigits(str.length > 4 ? str.slice(-4) : str);
-        document.title = `${str.slice(0, -2)}:${str.slice(-2)} · Mandarinni`;
       }
+      const title = st.running || left < st.total ? `${str.slice(0, -2)}:${str.slice(-2)} · Mandarinni` : pageTitle;
+      if (title !== lastTitle) document.title = lastTitle = title; // the countdown only while there is one
     }
     requestAnimationFrame(frame);
   })();

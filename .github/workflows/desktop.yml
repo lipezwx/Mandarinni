@@ -1,12 +1,13 @@
-# Linux builds for x64 and arm64.
+# Desktop builds: Linux (x64 and arm64) and Windows (x64).
 # - Pull requests and manual runs: build everything and keep the files as workflow artifacts.
-# - Tags like v3.0.0: also publish a GitHub release, and upload the snap to the Snap Store
-#   edge channel when the SNAPCRAFT_STORE_CREDENTIALS secret is set.
-name: Linux
+# - Tags (3.0.1 or v3.0.1): also attach them to the GitHub release, making it if needed, and upload
+#   the snap to the Snap Store edge channel when the SNAPCRAFT_STORE_CREDENTIALS secret is set.
+# How to publish in each store: packaging/README.md
+name: Desktop builds
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '[0-9]*']
   pull_request:
     paths:
       - 'app/**'
@@ -17,7 +18,7 @@ on:
       - 'binding.gyp'
       - 'package.json'
       - 'package-lock.json'
-      - '.github/workflows/linux.yml'
+      - '.github/workflows/desktop.yml'
   workflow_dispatch:
 
 permissions:
@@ -56,10 +57,10 @@ jobs:
           cache: npm
 
       - name: Check the version matches the tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
           version=$(node -p "require('./package.json').version")
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "::error::package.json is $version but the tag is $GITHUB_REF_NAME"; exit 1; }
+          test "$version" = "${GITHUB_REF_NAME#v}" || { echo "::error::package.json is $version but the tag is $GITHUB_REF_NAME"; exit 1; }
           grep -q "<release version=\"$version\"" packaging/linux/io.github.lipezwx.Mandarinni.metainfo.xml \
             || { echo "::error::Add a <release version=\"$version\"> entry to the metainfo file"; exit 1; }
 
@@ -113,30 +114,92 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    env:
+      # The identity Partner Center gives the app (packaging/README.md). Without it the Store package is only good for testing.
+      IDENTITY: ${{ vars.MSSTORE_IDENTITY_NAME || 'RainingCompany.Mandarinni' }}
+      PUBLISHER: ${{ vars.MSSTORE_PUBLISHER || 'CN=RainingCompanyTest' }}
+      PUBLISHER_NAME: ${{ vars.MSSTORE_PUBLISHER_NAME || 'Raining Company' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (builds the C++ timer core)
+        shell: bash
+        run: |
+          npm ci
+          test -f build/Release/mandarinni.node || { echo "::error::The C++ timer core did not build"; exit 1; }
+
+      - name: Build the installer and the Microsoft Store package
+        shell: pwsh
+        run: >
+          npx electron-builder --win --x64 --publish never
+          "-c.appx.identityName=$env:IDENTITY" "-c.appx.publisher=$env:PUBLISHER" "-c.appx.publisherDisplayName=$env:PUBLISHER_NAME"
+
+      - name: Install without questions, start, uninstall (what winget does)
+        shell: pwsh
+        run: .\packaging\windows\test-installer.ps1
+
+      - name: Install, start and remove the Store package
+        shell: pwsh
+        run: .\packaging\windows\test-store-package.ps1 -Identity $env:IDENTITY -Publisher $env:PUBLISHER
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/mandarinni-setup-*.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: microsoft-store
+          path: dist/mandarinni-store-x64.appx
+          if-no-files-found: error
+
   release:
     name: GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [metadata, build]
+    # A Windows hiccup doesn't hold the Linux files back
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.metadata.result == 'success' && needs.build.result == 'success' }}
+    needs: [metadata, build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
+      - name: winget manifests for this version
+        if: needs.windows.result == 'success'
+        run: node packaging/winget/make-manifests.mjs out/mandarinni-setup-*.exe winget "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        if: needs.windows.result == 'success'
+        with:
+          name: winget-manifests
+          path: winget
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
           cd out
+          rm -f *.appx
           sha256sum * > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" \
-            --title "Mandarinni ${GITHUB_REF_NAME#v}" --generate-notes
+          # Publishing from the GitHub page makes the release before this runs; a pushed tag doesn't.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Mandarinni ${TAG#v}" --generate-notes
+          gh release upload "$TAG" * --clobber --repo "$GITHUB_REPOSITORY"
 
   snap-store:
     name: Snap Store (edge)
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
     env:

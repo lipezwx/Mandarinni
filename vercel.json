@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "echo 'Web app is static: nothing to install'",
-  "buildCommand": "rm -rf public && mkdir public && cp -r app web assets public/",
+  "buildCommand": "rm -rf public && mkdir public && cp -r app web assets about public/ && cp web/robots.txt web/sitemap.xml public/",
   "outputDirectory": "public",
   "trailingSlash": true,
   "redirects": [
