@@ -1,12 +1,17 @@
 // Shared Mandarinni UI. Platforms pass a core adapter ({ cmd, onTick }) and extend the UI through
 // the slots (#bar-left, #bar-right, #extras, #settings-extra) and events returned by mountUI.
 import { createScene } from './scene.js';
+import { CHARACTERS, avatar, isCharacter } from './characters.js';
+import { store } from './store.js';
 
 const NAMES = ['Focus', 'Short break', 'Long break'];
 const LABELS = ['Deep work', 'Step away for a moment', 'You earned a long one'];
-const ACCENT = [['#ff9a3c', '#ff4f5e'], ['#c6e86a', '#46d6a0'], ['#ff9f7a', '#d8579f']];
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+// Three buddies to pick from, on the welcome screen and in settings
+const picker = (cls = '') => `<div class="buddies ${cls}" role="radiogroup" aria-label="Character">${Object.entries(CHARACTERS).map(([id, c]) =>
+  `<button class="buddy" role="radio" aria-checked="false" data-who="${id}" title="${c.name}">${avatar(id)}<span>${c.name}</span></button>`).join('')}</div>`;
 
 const TEMPLATE = `
 <div class="glass"></div>
@@ -25,13 +30,13 @@ const TEMPLATE = `
 <main id="welcome" class="view">
   <svg id="hello" viewBox="0 0 1000 330" role="img" aria-label="Hello, welcome to Mandarinni">
     <defs>
-      <linearGradient id="hello-grad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f6eee2"/><stop offset=".55" stop-color="#ffe0b8"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
+      <linearGradient id="hello-grad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f6eee2"/><stop offset=".55" style="stop-color:color-mix(in srgb,var(--fruit) 26%,#fdf3e4)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
       <mask id="hello-mask" maskUnits="userSpaceOnUse"><rect class="sweep" x="0" y="0" width="1000" height="330" fill="#fff"/></mask>
     </defs>
     <g mask="url(#hello-mask)"><text x="500" y="235" text-anchor="middle">hello</text></g>
   </svg>
   <p class="tag">Mandarinni · one quiet hour at a time</p>
-  <button id="begin" class="cta">Start focusing <kbd>↵</kbd></button>
+  <div class="start">${picker('small')}<button id="begin" class="cta">Start focusing <kbd>↵</kbd></button></div>
   <p class="hint-start">Space pauses · S skips · R resets</p>
 </main>
 
@@ -59,11 +64,12 @@ const TEMPLATE = `
 </main>
 
 <div id="scrim" class="scrim"></div>
-<aside id="settings" class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-title" aria-hidden="true">
-  <header class="sheet-head">
+<div id="settings" class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-title" aria-hidden="true">
+  <div class="sheet-head">
     <h2 id="set-title">Settings</h2>
     <button id="cancel-settings" class="icon close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-  </header>
+  </div>
+  ${picker()}
   <div class="presets" role="group" aria-label="Presets">
     <button class="preset" data-p="25,5,15">Classic<span>25 / 5</span></button>
     <button class="preset" data-p="50,10,20">Deep<span>50 / 10</span></button>
@@ -79,8 +85,8 @@ const TEMPLATE = `
   </div>
   <p id="cycle-sum" class="sum"></p>
   <div id="settings-extra"></div>
-  <button id="save-settings" class="save">Save</button>
-</aside>`;
+  <footer class="sheet-foot"><button id="save-settings" class="save">Save</button></footer>
+</div>`;
 
 export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   document.body.classList.add(platform);
@@ -98,15 +104,33 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   }
   (document.fonts ? document.fonts.load('250px Sacramento') : Promise.resolve()).finally(writeHello);
 
+  let who = store.get('character'); if (!isCharacter(who)) who = 'mandarin';
   let scene = null;
-  try { scene = createScene(THREE, $('#gl')); } catch (e) { console.warn('WebGL unavailable', e); document.body.classList.add('no-gl'); }
+  try { scene = createScene(THREE, $('#gl'), { character: who }); } catch (e) { console.warn('WebGL unavailable', e); document.body.classList.add('no-gl'); }
   const sc = (fn, ...a) => scene && scene[fn](...a);
 
   const listeners = {};
   const emit = (e, d) => (listeners[e] || []).forEach((f) => f(d));
-  listeners.lofi = [(on) => sc('setMusic', on)];
+  // The mascot dances while music plays: 'lofi' is the music being on or off, 'beat' is it being paused or resumed
+  listeners.lofi = [(on) => sc('setMusic', on)]; listeners.beat = [(on) => sc('setMusic', on)];
   const timer = $('#timer');
   let st = null, stamp = 0, lastPhase = -1, lastStr = '';
+
+  // ---------- Character: which fruit the mascot is, and the accent colours that come with it. The accent also
+  // follows the phase (focus, short break, long break); --fruit is always the character's own colour.
+  const root = document.documentElement;
+  function paint() {
+    const { accent } = CHARACTERS[who], [a, hot] = accent[Math.max(0, lastPhase)];
+    root.style.setProperty('--accent', a); root.style.setProperty('--hot', hot); root.style.setProperty('--fruit', accent[0][0]);
+    $$('.buddy').forEach((b) => { const on = b.dataset.who === who; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+  }
+  function choose(id) {
+    if (!isCharacter(id)) return;
+    if (id === who) return sc('react');
+    who = id; store.set('character', id); paint(); sc('setCharacter', id); emit('character', id);
+  }
+  root.classList.add('still'); paint(); void root.offsetWidth; root.classList.remove('still'); // no fade from the default colour on load
+  $$('.buddy').forEach((b) => (b.onclick = (e) => { choose(b.dataset.who); if (e.detail) b.blur(); })); // after a click, Enter still starts the timer
 
   const digits = $$('#time .d');
   function setDigits(str) {
@@ -153,10 +177,24 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   $$('.phases button').forEach((b) => (b.onclick = () => { sc('action', 'phase'); core.cmd('setPhase', +b.dataset.phase); }));
   function toggle() { core.cmd(st && st.running ? 'pause' : 'start'); }
 
+  let tabbing = false; // moving around with the keyboard, so Enter and Space belong to the focused button
+  addEventListener('pointerdown', () => (tabbing = false), true);
   addEventListener('keydown', (e) => {
-    sc('key', !!e.target.closest('input, textarea')); // typing makes it look down at what you write
-    if (e.target.closest('input, textarea')) return;
-    if (!started) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); begin(); } return; }
+    if (e.code === 'Tab') tabbing = true;
+    const writing = !!e.target.closest('input:not([type=range]), textarea');
+    sc('key', writing); // typing makes it look down at what you write
+    if (writing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const radio = e.target.closest('.buddy');
+    if (radio && /^Arrow/.test(e.code)) {
+      const all = $$('.buddy', radio.parentElement), next = all[(all.indexOf(radio) + (/Right|Down/.test(e.code) ? 1 : all.length - 1)) % all.length];
+      e.preventDefault(); next.focus(); choose(next.dataset.who); return;
+    }
+    if (e.code === 'KeyC') { const ids = Object.keys(CHARACTERS); choose(ids[(ids.indexOf(who) + 1) % ids.length]); return; }
+    if (!started) {
+      if (e.code !== 'Enter' && e.code !== 'Space') return;
+      if (tabbing && e.target.closest('button:not(#begin), input')) return;
+      e.preventDefault(); begin(); return;
+    }
     if (document.body.classList.contains('sheet-open')) { if (e.code === 'Escape') closeSettings(); return; }
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     else if (e.code === 'KeyR') act('reset');
@@ -169,7 +207,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   setTimeout(() => $$('button[title]').forEach((b) => b.setAttribute('aria-label', b.title)));
   // Clicking or tapping anywhere that isn't a control makes the mascot smile and squish.
   // Press on the avatar to grab and stretch it (Mario 64 style); a press elsewhere makes it smile.
-  const isControl = (el) => el.closest('button, input, a, .sheet, .lofi-card, .intent, .log, .phases');
+  const isControl = (el) => el.closest('button, input, a, .sheet, .player, .intent, .log, .phases');
   let held = false, overAt = 0;
   addEventListener('pointerdown', (e) => {
     if (isControl(e.target) || document.body.classList.contains('sheet-open')) return;
@@ -213,7 +251,11 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     sheet.classList.add('open'); document.body.classList.add('sheet-open'); sheet.setAttribute('aria-hidden', 'false');
     setTimeout(() => $('#save-settings').focus({ preventScroll: true }), 300);
   }
-  function closeSettings() { sheet.classList.remove('open'); document.body.classList.remove('sheet-open'); sheet.setAttribute('aria-hidden', 'true'); }
+  function closeSettings() {
+    if (!sheet.classList.contains('open')) return;
+    sheet.classList.remove('open'); document.body.classList.remove('sheet-open'); sheet.setAttribute('aria-hidden', 'true');
+    emit('settings-close');
+  }
   $('#open-settings').onclick = () => (sheet.classList.contains('open') ? closeSettings() : openSettings());
   $('#cancel-settings').onclick = closeSettings;
   $('#scrim').onclick = closeSettings;
@@ -238,9 +280,7 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
     if (s.phase !== lastPhase) {
       lastPhase = s.phase;
       $$('.phases button').forEach((b, i) => b.classList.toggle('active', i === s.phase));
-      document.documentElement.style.setProperty('--accent', ACCENT[s.phase][0]);
-      document.documentElement.style.setProperty('--hot', ACCENT[s.phase][1]);
-      sc('setPhase', s.phase);
+      paint(); sc('setPhase', s.phase);
       placeSlider();
     }
     if (s.changed && st) finished(s, st);
@@ -285,9 +325,10 @@ export function mountUI({ THREE, core, platform, getConfig, saveConfig }) {
   return {
     on(e, f) { (listeners[e] ||= []).push(f); },
     emit,
-    begin, toggle, placeSlider,
+    begin, toggle, placeSlider, refit,
     setLayout: (name) => sc('setLayout', name),
     get state() { return st; },
+    get character() { return who; },
     $, $$
   };
 }

@@ -4,11 +4,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { Core } from '../app/core.js';
 import { mountUI } from '../app/ui.js';
 import { mountLofi } from '../app/lofi.js';
+import { mountUsers } from '../app/users.js';
+import { store } from '../app/store.js';
 
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('mandarinni:' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('mandarinni:' + k, JSON.stringify(v)); } catch {} }
-};
 const today = () => new Date().toISOString().slice(0, 10);
 
 // Durations: ?f=50&s=10&l=20 in the URL wins over saved settings, so a setup can be shared as a link.
@@ -85,14 +83,14 @@ function setSound(m) {
   src.connect(filter).connect(gain); src.start();
   gain.gain.setTargetAtTime(m === 'rain' ? 0.18 : 0.32, actx.currentTime, 0.6);
 }
-function pickSound(m) { if (m !== 'off' && document.body.classList.contains('lofi')) $('#lofi-stop').click(); setSound(m); }
+function pickSound(m) { if (m !== 'off') lofi.stop(); setSound(m); }
 
 // Settings extras on the web: background sound (offline, generated live) and the share link.
 ui.on('settings-open', () => {
   $('#settings-extra').innerHTML = `
     <div class="opt-row"><span>Background sound</span>
       <div id="sound-seg" class="seg">${MODES.map((m) => `<button data-m="${m}" class="${m === mode ? 'on' : ''}">${{ off: 'Off', rain: 'Rain', brown: 'Brown', cafe: 'Hum' }[m]}</button>`).join('')}</div></div>
-    <div class="opt-row"><span>Share this rhythm</span><button id="share" class="chip ghosty fit">Copy link</button></div>`;
+    <div class="opt-row"><span>Share this rhythm</span><button id="share" class="chip">Copy link</button></div>`;
   document.querySelectorAll('#sound-seg button').forEach((b) => (b.onclick = () => pickSound(b.dataset.m)));
   $('#share').onclick = shareLink;
 });
@@ -145,7 +143,10 @@ function toast(msg) {
 
 // Lofi radio (stops the generated ambient sound so the two never overlap)
 // If YouTube can't be reached, fall back to the built-in rain so the music button always does something.
-mountLofi(ui, { toast, onUnavailable: () => { pickSound('rain'); toast('Lofi is offline, playing soft rain instead'); } });
+const lofi = mountLofi(ui, { toast, onUnavailable: () => { pickSound('rain'); toast('Lofi is offline, playing soft rain instead'); } });
 ui.on('lofi', (playing) => { if (playing && mode !== 'off') setSound('off'); });
+
+// How many people are here, in settings. A browser opened with ?me=1 (see index.html) is not counted here either.
+mountUsers(ui, { count: (() => { try { return localStorage.getItem('mandarinni-owner') !== '1'; } catch { return false; } })() });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
