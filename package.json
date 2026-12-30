@@ -91,10 +91,12 @@
       "description": "Pomodoro timer with a 3D mandarin buddy",
       "maintainer": "lipezwx <132392757+lipezwx@users.noreply.github.com>",
       "desktop": {
-        "Name": "Mandarinni",
-        "GenericName": "Pomodoro Timer",
-        "Keywords": "pomodoro;timer;focus;productivity;study;lofi;",
-        "StartupWMClass": "mandarinni"
+        "entry": {
+          "Name": "Mandarinni",
+          "GenericName": "Pomodoro Timer",
+          "Keywords": "pomodoro;timer;focus;productivity;study;lofi;",
+          "StartupWMClass": "mandarinni"
+        }
       }
     },
     "deb": {
